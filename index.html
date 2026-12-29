@@ -1,0 +1,226 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Open World Delivery Tycoon</title>
+<meta name="claude:search" content="A playable 3D open-world delivery and life simulator. Walk, cycle or ride through a river city with an old town, cathedral and glass downtown, take jobs, stay fed and build a courier company.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<style>
+:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html,body{margin:0;height:100%;overflow:hidden;background:#7db4ea;font:14px system-ui,sans-serif;color:#14263a}
+canvas{display:block;touch-action:none}
+.p{position:fixed;background:#fffffff0;border-radius:6px;padding:8px 10px}
+#hud{top:calc(8px + env(safe-area-inset-top,0px));left:8px;right:150px}
+#map{position:fixed;top:calc(8px + env(safe-area-inset-top,0px));right:8px;border:2px solid #fff}
+#menu{left:50%;top:50%;transform:translate(-50%,-50%);width:min(440px,88vw);max-height:70vh;overflow:auto}
+#bar{left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom,0px));display:flex;gap:4px;flex-wrap:wrap;justify-content:center;background:none}
+#msg{left:50%;transform:translateX(-50%);bottom:110px;width:max-content;max-width:85vw;pointer-events:none}
+button{font:inherit;padding:8px 10px;border:0;border-radius:4px;background:#14263a;color:#fff;cursor:pointer;margin:2px}
+.pad button{min-width:48px;touch-action:none}input{font:inherit;padding:6px}
+</style></head><body>
+<div id="hud" class="p"></div><canvas id="map" width="130" height="170"></canvas><div id="msg" class="p" hidden></div><div id="menu" class="p"></div>
+<div id="bar" class="p"></div>
+<script>addEventListener('error',e=>{const d=document.getElementById('msg');d.hidden=false;d.textContent='The game could not start: '+(e.message||'the 3D library did not load. Check your connection and reload.')},true)</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const T=THREE,R=Math.random,V=(x,y,z)=>new T.Vector3(x,y,z),$=i=>document.getElementById(i);
+const scene=new T.Scene(),cam=new T.PerspectiveCamera(60,1,1,3000),ren=new T.WebGLRenderer({antialias:true});
+document.body.prepend(ren.domElement);ren.setPixelRatio(Math.min(devicePixelRatio,1.5));
+const size=()=>{ren.setSize(innerWidth,innerHeight);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix()};onresize=size;size();
+const SKY=new T.Color(0x78b4ee);scene.background=SKY.clone();scene.fog=new T.Fog(0xaed0f0,250,1100);
+const sun=new T.DirectionalLight(0xfff2d8,.75);sun.position.set(80,200,100);const amb=new T.HemisphereLight(0xdcecff,0x77705f,.7);scene.add(sun,amb);
+/* merged geometry */
+function tex(w,h,f){const c=document.createElement('canvas');c.width=w;c.height=h;f(c.getContext('2d'));const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=1000;t.anisotropy=4;return t}
+const winT=tex(64,64,g=>{g.fillStyle='#fff';g.fillRect(0,0,64,64);g.fillStyle='#46586b';g.fillRect(9,14,16,30);g.fillRect(41,14,16,30)});
+const mats={flat:new T.MeshLambertMaterial({vertexColors:true,side:2}),win:new T.MeshLambertMaterial({vertexColors:true,map:winT}),
+gold:new T.MeshStandardMaterial({color:0xe8b445,metalness:.85,roughness:.3})};
+const bins={};
+function add(m,g,col){if(g.index)g=g.toNonIndexed();const b=bins[m]||(bins[m]={p:[],n:[],u:[],c:[]}),c=new T.Color(col);
+const P=g.attributes.position,N=g.attributes.normal,U=g.attributes.uv;
+for(let i=0;i<P.count;i++){b.p.push(P.getX(i),P.getY(i),P.getZ(i));b.n.push(N.getX(i),N.getY(i),N.getZ(i));b.u.push(U?U.getX(i):0,U?U.getY(i):0);b.c.push(c.r,c.g,c.b)}}
+function box(x,y,z,w,h,d,col,m='flat',ry=0,rz=0){const g=new T.BoxGeometry(w,h,d).toNonIndexed(),u=g.attributes.uv;
+for(let i=0;i<36;i++){const f=i/6|0;if(f==2||f==3)u.setXY(i,0,0);else u.setXY(i,u.getX(i)*Math.max(1,Math.round((f<2?d:w)/4)),u.getY(i)*Math.max(1,Math.round(h/3.2)))}
+g.rotateZ(rz);g.rotateY(ry);g.translate(x,y+h/2,z);add(m,g,col)}
+const cyl=(x,y,z,a,b,h,col,s=8,m='flat')=>{const g=new T.CylinderGeometry(a,b,h,s);g.translate(x,y+h/2,z);add(m,g,col)};
+const ball=(x,y,z,r,col)=>{const g=new T.IcosahedronGeometry(r,0);g.translate(x,y,z);add('flat',g,col)};
+const tree=(x,z,y=0,s=1)=>{cyl(x,y,z,.3*s,.4*s,2.4*s,0x6b4a2f,5);ball(x,y+3.6*s,z,2*s,R()<.5?0x3f8f3a:0x56a544)};
+function frustum(x,y,z,w,d,h,tw,td,col){const g=new T.BoxGeometry(w,h,d),p=g.attributes.position;
+for(let i=0;i<p.count;i++)if(p.getY(i)>0){p.setX(i,p.getX(i)*tw/w);p.setZ(i,p.getZ(i)*td/d)}g.computeVertexNormals();g.translate(x,y+h/2,z);add('flat',g,col)}
+/* layout */
+const riv=z=>z<-100?(z+100)**2/1800:0,solids=[],solid=(x,z,w,d)=>solids.push([x-w/2,x+w/2,z-d/2,z+d/2]);
+const pick=a=>a[R()*a.length|0],brick=[0xe6d3a8,0xa44c38,0x8a3b2e];
+function gable(x,z,w,d,h,wall,roof){box(x,0,z,w,h,d,wall,'win');const rh=w*.75,a=w/2,b=d/2,y=h;
+const tri=(pts,c)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pts.flat(),3));g.computeVertexNormals();add('flat',g,c)};
+for(const s of[1,-1]){tri([[x-a,y,z+s*b],[x+a,y,z+s*b],[x,y+rh,z+s*b]],wall);
+tri([[x+s*a,y,z-b],[x+s*a,y,z+b],[x,y+rh,z+b],[x+s*a,y,z-b],[x,y+rh,z+b],[x,y+rh,z-b]],roof);
+box(x+s*a*.55,y+rh*.3,z,1.6,1.6,1.6,wall);box(x+s*a*.55,y+rh*.3+1.6,z,2,.4,2,roof)}
+box(x+a*.3,y+rh*.4,z-b*.5,1,rh*.6,1,0x7a4638)}
+function mansard(x,z){box(x,0,z,28,16,28,0xece0c4,'win');
+for(let y=6.4;y<16;y+=3.2)box(x,y,z,29,.25,29,0x222222),box(x,y+.8,z,29,.12,29,0x222222);
+for(let i=-10;i<=10;i+=6.7)for(const s of[1,-1]){box(x+i,0,z+s*14.1,4.5,3,.3,0x263544);box(x+i,3,z+s*14.6,5,.4,1.4,pick([0xa8323c,0x2e6b57,0x2d4d7c]));
+box(x+s*14.1,0,z+i,.3,3,4.5,0x263544);box(x+i,17,z+s*13,1.5,2,1,0xf2ead8);box(x+s*13,17,z+i,1,2,1.5,0xf2ead8)}
+frustum(x,16,z,28.6,28.6,5,24,24,0x55677f);frustum(x,21,z,24,24,1.2,16,16,0x6d7f94);
+for(const i of[-6,0,6])box(x+i,20,z-i,1.2,5,2.4,0xc08a6a);solid(x,z,28,28)}
+function court(x,z){const col=pick([0xa9432f,0x8b5a3c,0xd2a24c]),h=16;
+for(const s of[1,-1]){box(x,0,z+s*10.5,28,h,7,col,'win');box(x+s*10.5,0,z,7,h,14,col,'win');solid(x,z+s*10.5,28,7);solid(x+s*10.5,z,7,14);
+for(let y=3.2;y<h;y+=6.4){box(x,y,z+s*14.3,20,.9,.6,0xffffff);box(x+s*14.3,y,z,.6,.9,20,0xffffff)}
+for(const [rx,rz,rw,rd] of[[x,z+s*10.5,26,5],[x+s*10.5,z,5,13]]){box(rx,h,rz,rw,.3,rd,0x5d9c45);
+for(let i=0;i<7;i++){const px=rx+(R()-.5)*(rw-2),pz=rz+(R()-.5)*(rd-2);R()<.4?ball(px,h+.7,pz,.4+R()*.6,0x3f7f37):R()<.2?tree(px,pz,h,.5):ball(px,h+.5,pz,.3,pick([0xff8fc0,0xffd83b]))}}
+box(x,h,z+s*13.8,28,.6,.4,0xbfb8aa);box(x+s*13.8,h,z,.4,.6,28,0xbfb8aa)}
+if(R()<.7)box(x+pick([-10.5,10.5]),h,z+pick([-10.5,10.5]),7.2,3.4,7.2,col,'win');
+box(x,.2,z,14,.1,14,0x67a84b);box(x,.3,z,14,.05,1.4,0xb4694b);box(x,.3,z,1.4,.05,14,0xb4694b);cyl(x,.3,z,2,2,.15,0x3d86b5,16);tree(x-4,z-4);tree(x+4,z+4)}
+const glass=[];
+function tower(x,z,i,k){const tall=i==1&&k==13,h=tall?150:55+R()*45,type=tall?0:(i+k)%3;let g;
+if(type==1)g=new T.CylinderGeometry(11,11,h,24,20);else g=new T.BoxGeometry(tall?20:22,h,tall?20:22,2,24,2);
+const p=g.attributes.position;
+for(let j=0;j<p.count;j++){const y=p.getY(j),t=y/h+.5;
+if(type==2){const a=t*1.4,px=p.getX(j),pz=p.getZ(j);p.setX(j,px*Math.cos(a)-pz*Math.sin(a));p.setZ(j,px*Math.sin(a)+pz*Math.cos(a))}
+if(type==0&&t>.99)p.setY(j,y+p.getX(j)*.8)}
+g.computeVertexNormals();g.translate(x,h/2,z);glass.push([g,pick([0x4f8fd0,0x3f9f8f,0x6aa8e0])]);
+for(let y=3.2;y<h-6;y+=3.2){if(type==1)cyl(x,y,z,11.1,11.1,.18,0xffffff,24);else box(x,y,z,tall?20.2:22.2,.18,tall?20.2:22.2,0xffffff,'flat',type==2?-y/h*1.4:0)}
+solid(x,z,22,22)}
+for(let k=0;k<18;k++){const z=240-40*k;for(const s of[-1,1])for(let i=0;i<4;i++){const x=riv(z)+s*(s<0?62:48)+s*i*40;
+box(x,0,z,32,.2,32,0xb9b6ae);
+for(let j=-4;j<=4;j+=2)box(x+j,.05,z+20,1,.05,5,0xffffff),box(x+20,.05,z+j,5,.05,1,0xffffff);
+cyl(x+15,0,z+15,.15,.2,6,0x333a40,5);ball(x+15,6.2,z+15,.6,0xfff6c0);
+if(s<0&&i==0&&(k==4||k==5)){if(k==4)cathedral(x,z-20);continue}
+if(k>=11){if(s>0)tower(x,z,i,k);else{const tall=i==1&&k==13,col=pick(brick);let y=0,w=26;const n=tall?5:2+(R()*3|0);
+for(let t=0;t<n;t++){const h=tall?22-t*2:28-t*5;box(x,y,z,w,h,w,col,'win');y+=h;box(x,y,z,w+.8,.6,w+.8,0xd9cdb0);w-=4.5}
+if(tall){frustum(x,y,z,w+3,w+3,9,1,1,0x4f9c86);cyl(x,y+8,z,0,.6,18,0xd4af37)}solid(x,z,26,26)}continue}
+if(s>0){if(k>=8&&k<10&&i<2){if(k==8&&i==0)decon(x+20,z-20);continue}court(x,z);continue}
+if(k<4){for(let a=0;a<4;a++)for(const q of[-1,1]){const h=9.6+(R()*3|0)*3.2;gable(x-10.5+a*7,z+q*7,6.8,13,h,pick([0xc4483c,0xe8c040,0xe8853a,0x4f9a5a,0xf4f0e6]),pick([0xa33b2c,0x4a5a72]))}solid(x,z,28,27)}
+else mansard(x,z)}}
+function cathedral(x,z){const c=0xcfc6b2;box(x,0,z,18,30,52,c);
+for(const s of[1,-1]){gbl(s);for(let i=-20;i<=20;i+=8){box(x+s*9.2,6,z+i,.3,18,2.4,0x34496b);ball(x+s*9.2,24,z+i,1.4,0x34496b);box(x+s*13.5,0,z+i+4,2,20,2,c);box(x+s*11.2,19,z+i+4,6,1,1.2,c,'flat',0,-s*.65)}
+box(x+s*7,0,z+29,9,52,9,c);for(const q of[-1,1])box(x+s*7+q*2,30,z+33.6,1.6,14,.2,0x34496b);cyl(x+s*7,52,z+29,0,6,30,0x4f9c86,4)}
+const rose=new T.CircleGeometry(4,24);rose.translate(x,22,z+33.7);add('flat',rose,0x6b3fa0);
+for(let a=0;a<6;a++)box(x,21.85,z+33.8,8,.3,.1,c,'flat',0,0),ball(x+Math.cos(a)*2.4,22+Math.sin(a)*2.4,z+33.8,.8,pick([0xd0453c,0xe8b445,0x2f7fc0]));
+box(x,0,z+26,6,30,14,c);box(x,0,z+33.2,4,9,.3,0x4a3022);solid(x,z+4,28,60);
+function gbl(s){box(x+s*4.4,32.5,z,11.5,.8,53,0x6a7682,'flat',0,-s*.55)}}
+function decon(x,z){const spots=[[-20,20],[20,20],[-20,-20],[20,-20],[0,0],[6,14],[-12,-6]];
+spots.forEach((p,i)=>{const h=18+R()*30,w=10+R()*14,m=i%3==2?'flat':'gold';box(x+p[0]*.8,-2,z+p[1]*.8,w,h,w*.6,i==2?0xc9d2da:0x6fb7d6,m,R()*3,(R()-.5)*.7);box(x+p[0]*.8,h*.5,z+p[1]*.8,w*1.2,.6,w*.7,0x161c24,'flat',R()*3,(R()-.5)*.9)});solid(x,z,56,56)}
+/* skybridges */
+for(let k=11;k<18;k++)for(let i=0;i<3;i++)if((i+k)%2==0){const z=240-40*k,x=riv(z)+68+i*40,y=20+((i*7+k*5)%24);
+box(x,y,z,20,.5,5,0x8e99a5);box(x,y+4,z,20,.5,5,0x8e99a5);for(const q of[-1,1]){box(x,y+.5,z+q*2.4,20,3.5,.1,0xbfe3ee);
+for(let j=-8;j<=8;j+=4)box(x+j,y,z+q*2.6,.35,5.6,.35,0xd5232a,'flat',0,(j/4%2?1:-1)*.75)}}
+/* ground, river, banks */
+for(let z=300;z>-900;z-=20){const c=riv(z-10);for(const s of[-1,1]){box(c+s*530,-1,z-10,1000,1,20.4,0x50545a);box(c+s*30.5,-1,z-10,1.6,2.4,20.6,0x9d978a);tree(c+s*35,z-5);tree(c+s*35,z-15)}
+box(c-42,0,z-10,14,.08,20.4,0x6cab48);const w=new T.PlaneGeometry(61,20.4);w.rotateX(-Math.PI/2);w.translate(c,-.3,z-10);add('water',w,0x2f7fb8)}
+mats.water=new T.MeshPhongMaterial({color:0x4a9ccc,transparent:true,opacity:.72,shininess:120,depthWrite:false});
+for(const z of[100,-140]){const c=riv(z);box(c,0,z,62,.6,10,0x8c8a84);for(const q of[-1,1])box(c,.6,z+q*4.8,62,1,.4,0xbab4a6);for(const i of[-15,0,15])box(c+i,-3,z,2,3,8,0x9d978a)}
+{const s=new T.Shape([new T.Vector2(-78,-1),new T.Vector2(78,-1),new T.Vector2(78,14),new T.Vector2(-78,14)]);
+for(let x=-65;x<=65;x+=26){const h=new T.Path();h.moveTo(x-10,-1);h.lineTo(x-10,1);h.absarc(x,1,10,Math.PI,0,true);h.lineTo(x+10,-1);s.holes.push(h);
+for(const q of[-4.1,4.1])for(const y of[1,-1]){const a=new T.TorusGeometry(10.2,.45,5,20,Math.PI);if(y<0)a.rotateX(Math.PI);a.translate(x,y,-60+q);add('flat',a,0xddd5c0)}}
+for(const m of[1,-1]){const g=new T.ExtrudeGeometry(s,{depth:8,bevelEnabled:false});g.translate(0,0,-64);if(m<0)g.scale(1,-1,1);add('flat',g,m>0?0xa04a36:0x6a3a32)}
+for(let i=0;i<5;i++){box(-30+i*13,14.3,-60,12,4,4,0xc8202a);box(-30+i*13,16,-60,10,1.4,4.2,0x2a3a4a)}
+for(let x=-78;x<=78;x+=26)solid(x,-60,6,9)}
+for(let i=0;i<60;i++){const x=(R()-.5)*1400,z=-500-R()*350;box(x<0?x-60:x+60,0,z,24,22,24,0x9a9a98,'win')}
+for(const n in bins){const b=bins[n],g=new T.BufferGeometry();for(const [a,k,s] of[['position','p',3],['normal','n',3],['uv','u',2],['color','c',3]])g.setAttribute(a,new T.Float32BufferAttribute(b[k],s));scene.add(new T.Mesh(g,mats[n]))}
+/* clouds, reflective glass */
+const cloudM=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.5,fog:false});
+for(let i=0;i<14;i++){const c=new T.Mesh(new T.IcosahedronGeometry(30,1),cloudM);c.scale.set(2+R()*2,.15,1);c.position.set((R()-.5)*1400,220+R()*80,-R()*900+200);scene.add(c)}
+const rt=new T.WebGLCubeRenderTarget(256),cc=new T.CubeCamera(1,2000,rt);cc.position.set(20,60,-200);scene.add(cc);cc.update(ren,scene);
+for(const [g,c] of glass)scene.add(new T.Mesh(g,new T.MeshStandardMaterial({color:c,metalness:.75,roughness:.08,envMap:rt.texture})));
+/* movers */
+function mesh(parts){const g=new T.Group();for(const [w,h,d,x,y,z,c] of parts){const m=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshLambertMaterial({color:c}));m.position.set(x,y,z);g.add(m)}scene.add(g);return g}
+const person=c=>mesh([[.8,1.1,.5,0,1.5,0,c],[.5,.5,.5,0,2.35,0,0xd9a276],[.3,.9,.3,-.22,.5,0,0x26303c],[.3,.9,.3,.22,.5,0,0x26303c]]);
+const hero=person(0xff7a00),rides=[null,mesh([[.15,.15,2,0,.8,0,0x0a7d5a],[.2,.8,.8,0,.4,.9,0x111111],[.2,.8,.8,0,.4,-.9,0x111111]]),mesh([[.6,.6,1.9,0,.9,0,0xc8102e],[.35,.9,.9,0,.45,1,0x111111],[.35,.9,.9,0,.45,-1,0x111111]])];
+rides.forEach(r=>r&&hero.add(r));
+const movers=[];for(let i=0;i<22;i++){const car=mesh([[2,1,4,0,.9,0,pick([0xffffff,0x2255aa,0xe0b020,0x333333,0xbb3333])],[1.8,.8,2,0,1.8,0,0x34495e]]);movers.push({o:car,s:i%2?1:-1,c:i%8,z:R()*600-400,v:10+R()*6,car:1})}
+for(let i=0;i<30;i++)movers.push({o:person(pick([0x7048a8,0x2b8a6e,0xb04a5a,0x3b6fd0])),s:i%2?1:-1,c:i%4,z:R()*400-200,v:1+R()});
+const boats=[...Array(6)].map((_,i)=>({o:mesh([[3,1,8,0,.2,0,0xffffff],[2,1,3,0,1.1,0,0xf0f4f8]]),z:200-i*90,d:i%2?1:-1}));
+/* state */
+let S={cash:5,debt:0,rep:50,heat:0,food:80,water:80,energy:90,hp:100,time:12,day:1,x:-85,z:220,a:Math.PI,mode:0,own:[1,0,0],fuel:100,cond:100,job:null,done:0,co:null,drivers:0,found:[],god:0};
+const PL={Restaurant:[-80,180],Grocery:[68,140],Warehouse:[200,-20],Office:[-100,-180],Hotel:[-100,-20],Mechanic:[68,220],Hostel:[-140,220],'Bike shop':[-100,60],'Company office':[68,20],Construction:[148,-140],Mall:[-140,-100]};
+for(const n in PL){const p=PL[n];p[0]+=riv(p[1]);p[1]+=18;const m=mesh([[.4,5,.4,0,2.5,0,0x14263a],[3,1.6,.4,0,5.5,0,0xffd23f]]);m.position.set(p[0],0,p[1])}
+const beacon=new T.Mesh(new T.CylinderGeometry(2,2,60,12,1,true),new T.MeshBasicMaterial({color:0xff3b30,transparent:true,opacity:.4,fog:false,side:2}));scene.add(beacon);
+const gems=[...Array(10)].map((_,i)=>{const z=238-i*42+20,m=mesh([[1,1,1,0,1.2,0,0xffd700]]);m.position.set(riv(z)+(i%2?1:-1)*(i%3?122:36),0,z);return m});
+const TYPES=['Food','Grocery','Parcel','Express','Document','Electronics','Furniture','Corporate','Warehouse cargo','Urgent cargo','Motorbike taxi'],need=[0,0,0,1,0,1,2,1,2,2,2],VN=['Walking','Bicycle','Motorcycle'];
+let board=[];function newJobs(){board=[...Array(6)].map((_,i)=>{const t=i<2?pick([0,1,2,4]):R()*11|0,ns=Object.keys(PL),a=pick(ns);let b=pick(ns);while(b==a)b=pick(ns);
+const d=Math.hypot(PL[a][0]-PL[b][0],PL[a][1]-PL[b][1]);return{t,a,b,d:d|0,v:need[t],pay:Math.round((8+d/12)*(1+need[t]*.5)*(t==3||t==9?1.5:1)),secs:Math.round(30+d*1.4/[9,17,30][need[t]]),got:0}})}
+const toast=t=>{const m=$('msg');m.textContent=t;m.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>m.hidden=true,3500)};
+const save=q=>{try{localStorage.setItem('owdt',JSON.stringify(S));q||toast('Game saved')}catch(e){q||toast('Saving is blocked in this browser')}};
+const pay=n=>{if(S.cash<n){toast('You need $'+n);return false}S.cash-=n;return true};
+let paused=1,view='main',shift=null;
+const ACT={
+play(){paused=0;view=''},
+load(){try{const d=JSON.parse(localStorage.getItem('owdt'));if(d){S=d;ACT.play()}else toast('No saved game yet')}catch(e){toast('No saved game yet')}},
+fresh(){try{localStorage.removeItem('owdt')}catch(e){}location.reload()},
+save(){save()},
+ride(i){i=+i;if(!S.own[i])return toast('Buy it at the bike shop first');S.mode=i},
+take(i){const j=board[i];if(S.job)return toast('Finish or cancel your current job');if(S.mode<j.v)return toast('Needs: '+VN[j.v]);S.job=board.splice(i,1)[0];S.job.left=j.secs+40;newJobs.n=1;ACT.play();toast('Pick up at '+j.a)},
+cancel(){if(S.job){S.job=null;S.rep-=4;toast('Job cancelled. Reputation -4')}},
+eat(){const j=S.job;if(j&&j.got&&j.t<2){S.job=null;S.food=100;S.rep-=15;S.heat+=10;toast('You ate the order. The customer reported you.')}else toast('You are not carrying food')},
+fake(){const j=S.job;if(!j||!j.got)return toast('Pick up the order first');S.cash+=j.pay;S.heat+=25;S.job=null;if(R()<.4){S.rep-=25;S.debt+=j.pay*3;toast('Fraud discovered: fine added to your debt')}else{S.rep-=3;toast('Marked as delivered. Police attention rose.')}},
+meal(){if(pay(8))S.food=Math.min(100,S.food+45),S.water=Math.min(100,S.water+45)},
+sleep(rough){if(rough){S.energy=Math.min(100,S.energy+40);S.hp-=10}else{if(!pay(20))return;S.energy=100;S.hp=Math.min(100,S.hp+25)}S.time+=8;toast('You slept')},
+buy(i){i=+i;if(!S.own[i]&&pay(i==1?60:450)){S.own[i]=1;S.mode=i;toast(VN[i]+' is yours')}},
+fix(){const c=Math.ceil((200-S.cond-S.fuel)/5);if(pay(c))S.cond=S.fuel=100},
+work(n){if(S.energy<20)return toast('Too tired to work');shift={n,hits:0,tries:0};view='work'},
+hit(){const p=(Math.sin(performance.now()/350)+1)/2;shift.tries++;if(p>.35&&p<.65)shift.hits++;if(shift.tries>=5){const e=8+shift.hits*7;S.cash+=e;S.energy-=18;S.time+=4;S.rep+=shift.hits>3?2:0;toast(shift.n+' shift paid $'+e);ACT.play()}},
+freelance(){if(S.energy<15)return toast('Too tired');S.cash+=12+(S.rep/10|0);S.energy-=15;S.time+=3;toast('Freelance task completed')},
+steal(){S.heat+=30;if(R()<.5){S.cash+=40;S.rep-=8;toast('You took $40 from a parcel locker')}else{S.debt+=80;S.rep-=15;toast('Caught. $80 fine.')}},
+register(){const n=$('cn').value.trim();if(!n)return toast('Type a company name');if(pay(800)){S.co=n;toast(n+' is registered')}},
+hire(){if(pay(300))S.drivers++},
+repay(){const n=Math.min(S.cash,S.debt);S.cash-=n;S.debt-=n},
+cheat(){const c=$('cc').value.trim().toLowerCase();if(c=='rich')S.cash+=10000;else if(c=='wheels')S.own=[1,1,1];else if(c=='god')S.god=1;else return toast('Unknown code');toast('Cheat on: '+c)},
+view(v){view=v;paused=v=='main'||v=='pause'},
+};
+const B=(t,a,v='')=>`<button data-a="${a}" data-v="${v}">${t}</button>`;
+function menu(){const m=$('menu');m.hidden=!view;if(!view)return;let h='';const close=B('Close','play');
+if(view=='main')h='<h2>Open World Delivery Tycoon</h2><p>You have $5, no vehicle and no home. Deliver, survive, and build a logistics company.</p><p>WASD or arrows move. E uses a place (yellow signs). J jobs, C status, 1 2 3 vehicles.</p>'+B('Start new life','play')+B('Load saved game','load');
+if(view=='pause')h='<h2>Paused</h2>'+B('Resume','play')+B('Save','save')+B('Load','load')+B('Restart','fresh')+'<p><input id="cc" placeholder="Cheat: rich, wheels, god">'+B('Apply','cheat')+'</p>';
+if(view=='jobs')h='<h3>Job board</h3>'+(S.job?`<p>Active: ${TYPES[S.job.t]}, ${S.job.got?'drop at '+S.job.b:'collect at '+S.job.a} ${B('Cancel job','cancel')}${B('Eat the food','eat')}${B('Fake delivery','fake')}</p>`:'')+board.map((j,i)=>`<p><b>${TYPES[j.t]} $${j.pay}</b><br>${j.a} to ${j.b}, ${j.d} m, ${j.secs+40}s, ${VN[j.v]}<br>${B('Accept','take',i)}</p>`).join('')+close;
+if(view=='me')h=`<h3>Status and money</h3><p>Cash $${S.cash|0}<br>Debt $${S.debt|0} (rent $10 a day)<br>Deliveries ${S.done}<br>Police attention ${S.heat|0}<br>Condition ${S.cond|0}%, fuel ${S.fuel|0}%<br>Hidden gold parcels ${S.found.length}/10<br>Company: ${S.co||'none'}, drivers ${S.drivers}, daily profit $${S.drivers*(S.rep/2|0)-S.drivers*12}</p><p><b>Story:</b> ${S.drivers>=5&&S.cash>=5000?(S.rep>=50?'Ending: the trusted logistics leader.':'Ending: the feared shadow empire.'):S.co?'Hire 5 drivers and hold $5,000.':S.done>=3?'Save $800 and register at the company office.':'Complete 3 deliveries.'}</p>`+B('Repay debt','repay')+close;
+if(view=='work')h=`<h3>${shift.n} shift</h3><p>Press when the marker is in the green zone. ${shift.tries}/5 tries, ${shift.hits} good.</p><div style="height:18px;background:linear-gradient(90deg,#ddd 35%,#4a4 35% 65%,#ddd 65%);position:relative"><i id="mk" style="position:absolute;width:4px;height:26px;top:-4px;background:#000"></i></div>`+B('Work now','hit')+close;
+if(view.startsWith('@')){const n=view.slice(1);h=`<h3>${n}</h3>`;
+if(['Restaurant','Grocery','Mall'].includes(n))h+=B('Meal and drink $8','meal');
+if(n=='Hostel')h+=B('Bed $20','sleep','')+B('Sleep outside','sleep',1);
+if(n=='Bike shop')h+=B('Bicycle $60','buy',1)+B('Motorcycle $450','buy',2);
+if(n=='Mechanic'||n=='Bike shop')h+=B('Refuel and repair','fix');
+if(!['Hostel','Bike shop','Company office'].includes(n))h+=B('Work a shift','work',n=='Grocery'?'Supermarket':n=='Mall'?'Shop and cleaning':n);
+if(n=='Office')h+=B('Freelance task','freelance');
+if(n=='Mall')h+=B('Steal from a locker','steal');
+if(n=='Company office')h+=S.co?`<p>${S.co}: ${S.drivers} drivers</p>`+B('Hire driver and vehicle $300','hire'):'<input id="cn" placeholder="Company name">'+B('Register $800','register');
+h+=close}
+m.innerHTML=h}
+function bar(){$('bar').innerHTML='<span class="pad">'+['◀','▲','▼','▶'].map((s,i)=>`<button data-k="${['a','w','s','d'][i]}">${s}</button>`).join('')+'</span>'+B('Use','use')+B('Jobs','view','jobs')+B('Status','view','me')+VN.map((n,i)=>B(n,'ride',i)).join('')+B('Menu','view','pause')}
+let near=null;ACT.use=()=>{if(near){view='@'+near;paused=0}else toast('Walk up to a yellow sign')};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;ACT[b.dataset.a](b.dataset.v);menu()});
+const K={},key=e=>({arrowup:'w',arrowdown:'s',arrowleft:'a',arrowright:'d'})[e.key.toLowerCase()]||e.key.toLowerCase();
+onkeydown=e=>{if(e.target.tagName=='INPUT')return;const k=key(e);K[k]=1;if(view=='main')return;
+if(k=='e')ACT.use();else if(k=='j')ACT.view('jobs');else if(k=='c')ACT.view('me');else if(k=='escape')ACT.view(view?'':'pause');else if('123'.includes(k))ACT.ride(k-1);else return;menu()};
+onkeyup=e=>K[key(e)]=0;onblur=()=>{for(const k in K)K[k]=0};
+bar();$('bar').querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.onpointerdown=()=>K[k]=1;b.onpointerup=b.onpointerleave=b.onpointercancel=()=>K[k]=0});
+let look=0,drag=null;const cv=ren.domElement;cv.onpointerdown=e=>drag=e.clientX;onpointerup=()=>drag=null;cv.onpointermove=e=>{if(drag!==null){look-=(e.clientX-drag)*.006;drag=e.clientX}};
+const blocked=(x,z)=>{const bridge=Math.abs(z-100)<4.5||Math.abs(z+140)<4.5;if(Math.abs(x-riv(z))<31&&!bridge)return true;if(z>270||z<-460||Math.abs(x-riv(z))>210)return true;return solids.some(r=>x>r[0]-.5&&x<r[1]+.5&&z>r[2]-.5&&z<r[3]+.5)};
+const map=$('map').getContext('2d');let last=performance.now(),slow=0,speed=0;newJobs();menu();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min(.05,(now-last)/1000);last=now;
+for(const m of movers){m.z+=m.v*m.s*dt;const L=m.car?620:400,lo=m.car?-400:-200;if(m.z>lo+L)m.z-=L;if(m.z<lo)m.z+=L;
+const off=m.car?88+(m.c%4)*40+(m.s>0?-2.5:2.5):65+m.c*40;m.o.position.set(riv(m.z)+(m.c<4&&m.car||!m.car&&m.s<0?-1:1)*(off+(m.car?0:0)),0,m.z);m.o.rotation.y=m.s>0?0:Math.PI}
+for(const b of boats){b.z+=b.d*4*dt;if(b.z>240)b.d=-1;if(b.z<-400)b.d=1;b.o.position.set(riv(b.z)+b.d*12,0,b.z)}
+if(!paused&&view!='work'){const fw=(K.w?1:0)-(K.s?.5:0),tired=S.energy<10||S.food<5?.5:1;S.a+=((K.a?1:0)-(K.d?1:0))*dt*2.4;
+let top=[9,17,30][S.mode]*tired*(S.mode?.5+S.cond/200:1);if(S.mode==2&&S.fuel<=0)top=5;speed+=(fw*top-speed)*Math.min(1,dt*(S.mode==2?2:6));
+const nx=S.x+Math.sin(S.a)*speed*dt,nz=S.z+Math.cos(S.a)*speed*dt;
+if(!blocked(nx,S.z))S.x=nx;else speed*=.9;if(!blocked(S.x,nz))S.z=nz;else speed*=.9;
+if(S.mode==2)S.fuel=Math.max(0,S.fuel-Math.abs(speed)*dt*.02);if(S.mode)S.cond=Math.max(10,S.cond-Math.abs(speed)*dt*.004);
+for(const m of movers)if(m.car&&Math.hypot(m.o.position.x-S.x,m.o.position.z-S.z)<2.6&&!S.god){S.hp-=25*dt;speed*=.8}
+S.time+=dt/60;
+if(!S.god){S.food-=dt*.18;S.water-=dt*.25;S.energy-=dt*(S.mode==1?.2:.1);if(S.food<=0||S.water<=0)S.hp-=dt}
+S.food=Math.max(0,S.food);S.water=Math.max(0,S.water);S.energy=Math.max(0,S.energy);
+if(S.hp<=0){S.hp=60;S.food=S.water=50;S.debt+=50;S.x=PL.Hostel[0];S.z=PL.Hostel[1];toast('You collapsed. Medical bill $50.')}
+while(S.time>=24){S.time-=24;S.day++;if(!pay(10))S.debt+=10;S.cash=Math.max(0,S.cash+S.drivers*((S.rep/2|0)-12));if(R()<.5){newJobs();toast('New day: the market changed')}}
+const j=S.job;if(j){j.left-=dt;const t=PL[j.got?j.b:j.a];
+if(Math.hypot(S.x-t[0],S.z-t[1])<5){if(!j.got){j.got=1;toast('Collected. Deliver to '+j.b)}else{const late=j.left<0,e=late?j.pay/2|0:j.pay;S.cash+=e;S.rep+=late?-3:3;S.done++;S.job=null;toast((late?'Late delivery, paid $':'Delivery verified, paid $')+e);save(true)}}}
+gems.forEach((g,i)=>{if(!S.found.includes(i)&&Math.hypot(S.x-g.position.x,S.z-g.position.z)<3){S.found.push(i);S.cash+=25;toast('Hidden gold parcel: $25')}});
+if(S.heat>60&&R()<dt*.05){S.debt+=60;S.heat=20;toast('Police stopped you: $60 fine')}S.heat=Math.max(0,S.heat-dt*.2);
+if(R()<dt*.008){const e=pick([['A stranger tipped you $5',5],['You found $3 on the pavement',3],['A shop owner says: the Mall lockers are watched.',0]]);S.cash+=e[1];toast(e[0])}
+S.rep=Math.max(0,Math.min(100,S.rep));
+if(board.length<6&&R()<dt*.1){const keep=board;newJobs();board=keep.concat(board).slice(0,6)}}
+hero.position.set(S.x,0,S.z);hero.rotation.y=S.a;rides.forEach((r,i)=>r&&(r.visible=S.mode==i));gems.forEach((g,i)=>{g.visible=!S.found.includes(i);g.rotation.y+=dt});
+near=Object.keys(PL).find(n=>Math.hypot(S.x-PL[n][0],S.z-PL[n][1])<6)||null;
+const j=S.job;beacon.visible=!!j;if(j){const t=PL[j.got?j.b:j.a];beacon.position.set(t[0],30,t[1])}
+const day=Math.max(.15,Math.min(1,Math.sin((S.time-5)/15*Math.PI)*1.6));sun.intensity=.75*day;amb.intensity=.25+.45*day;scene.background.copy(SKY).multiplyScalar(.15+.85*day);scene.fog.color.copy(scene.background).lerp(new T.Color(0xffffff),.3*day);
+if(view=='main'){cam.position.set(-15,95,340);cam.lookAt(10,10,-80)}else{const a=S.a+look;cam.position.set(S.x-Math.sin(a)*13,8,S.z-Math.cos(a)*13);cam.lookAt(S.x,3,S.z);if(drag===null)look*=.97}
+ren.render(scene,cam);
+const mk=$('mk');if(mk)mk.style.left=(Math.sin(now/350)+1)*50+'%';
+if((slow+=dt)>.3){slow=0;$('hud').innerHTML=`<b>$${S.cash|0}</b> Day ${S.day}, ${String(S.time|0).padStart(2,'0')}:00<br>Food ${S.food|0} Water ${S.water|0} Energy ${S.energy|0} Health ${S.hp|0}<br>Reputation ${S.rep|0}, ${VN[S.mode]}`+(S.job?`<br>${S.job.got?'Deliver to '+S.job.b:'Collect at '+S.job.a}, ${S.job.left|0}s`:'')+(near?`<br><b>Press Use: ${near}</b>`:'');
+const P=(x,z,c,s=4)=>{map.fillStyle=c;map.fillRect(65+x*.29-s/2,(z+470)*.228-s/2,s,s)};map.fillStyle='#dfe6e2';map.fillRect(0,0,130,170);for(let z=-460;z<280;z+=8)P(riv(z),z,'#3d8fc4',17);for(const n in PL)P(...PL[n],'#c28a00');if(S.job)P(...PL[S.job.got?S.job.b:S.job.a],'red',8);P(S.x,S.z,'#000',6)}}
+requestAnimationFrame(loop);
+</script></body></html>
