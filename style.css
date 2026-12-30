@@ -1,0 +1,13 @@
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #a9cdea; }
+body { font-family: system-ui, "Segoe UI", sans-serif; color: #172b3a; }
+canvas { display: block; touch-action: none; }
+#hud, #status {
+  position: fixed; left: 16px; max-width: calc(100% - 32px);
+  padding: 10px 14px; background: rgba(255,255,255,.85); border-left: 4px solid #e8a317;
+}
+#hud { top: 16px; }
+#hud h1 { font-size: 17px; }
+#hud p { font-size: 13px; margin-top: 4px; }
+#status { bottom: 16px; font-size: 14px; }
+#status:empty { display: none; }
