@@ -4,25 +4,40 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Open World Delivery Tycoon</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="./style.css">
   <script type="importmap">
-  {"imports":{
-    "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-    "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-  }}
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
   </script>
 </head>
 <body>
-  <div id="hud">
+  <main id="scene"></main>
+
+  <header id="title">
     <h1>Open World Delivery Tycoon</h1>
-    <p>Left drag: rotate. Right drag: pan. Wheel: zoom. Arrow keys: pan. R: reset view.</p>
+    <p>Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan.</p>
+  </header>
+
+  <div id="overlay" role="status">
+    <p id="message">Building the city…</p>
   </div>
-  <div id="status">Building the city…</div>
+
+  <!-- Runs even if main.js never loads, so the loading screen cannot hang -->
   <script>
-    if (location.protocol === 'file:')
-      document.getElementById('status').textContent =
-        'Do not double-click this file. Run it through a local server (for example: python -m http.server 8000).';
+    window.showError = function (text) {
+      var overlay = document.getElementById('overlay');
+      overlay.hidden = false;
+      overlay.className = 'error';
+      document.getElementById('message').textContent = text;
+    };
+    window.loadTimer = setTimeout(function () {
+      window.showError('The city could not load. Check your internet connection, and open the page through GitHub Pages or a local server, not by double-clicking the file.');
+    }, 15000);
   </script>
-  <script type="module" src="main.js"></script>
+  <script type="module" src="./main.js"></script>
 </body>
 </html>

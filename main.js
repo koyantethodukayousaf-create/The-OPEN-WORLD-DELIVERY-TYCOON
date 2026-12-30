@@ -1,386 +1,329 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// Open World Delivery Tycoon - Stage 1: city environment
 
-/* ---------- Config ---------- */
-const CFG = { pitch: 80, cells: 10, riverHalf: 45, road: 14, floors: 7, floorH: 3.2, bridges: [-160, 240], park: [10, 225] };
-const EDGE = CFG.pitch * CFG.cells;                       // detailed city: -800..800
-const riverX = z => 90 * Math.sin(z / 420) + 40 * Math.sin(z / 170);
-const inPark = z => z > CFG.park[0] && z < CFG.park[1];
-// x-range at depth z that roads and buildings must stay out of
-const corridor = z => [riverX(z) - CFG.riverHalf - (inPark(z) ? 80 : 18), riverX(z) + CFG.riverHalf + 18];
+// World layout (x = along the river, z = across it). Change these to expand.
+const WORLD = {
+  width: 240,
+  depth: 170,
+  riverWidth: 30,
+  roadZ: 26,
+  roadWidth: 10,
+  bridgeX: [-45, 45]
+};
 
-let seed = 7;
-const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-const pick = a => a[Math.floor(rand() * a.length)];
+let THREE, scene, camera, renderer, controls, waterTexture;
+let userMovedCamera = false;
+const materials = {};
 
-/* ---------- Renderer, scene, camera ---------- */
-const renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-renderer.setSize(innerWidth, innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-document.body.appendChild(renderer.domElement);
+init();
 
-const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xbcd7ee, 600, 2400);
-const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 1, 9000);
-const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.screenSpacePanning = false;
-controls.minDistance = 15;
-controls.maxDistance = 1600;
-controls.maxPolarAngle = 1.48;
-controls.keyPanSpeed = 25;
-controls.listenToKeyEvents(window);
-function resetView() {
-  camera.position.set(-60, 210, 520);
-  controls.target.set(20, 0, 0);
+async function init() {
+  try {
+    const test = document.createElement('canvas');
+    if (!test.getContext('webgl2')) {
+      fail('WebGL 2 is not available. Turn on hardware acceleration or try an up-to-date browser.');
+      return;
+    }
+
+    // Dynamic imports so that a CDN failure is caught here
+    THREE = await import('three');
+    const { OrbitControls } = await import('three/addons/controls/OrbitControls.js');
+
+    createRenderer();
+    createCamera(OrbitControls);
+    createLights();
+    createGround();
+    createRiver();
+    createRoads();
+    createBridges();
+    createBuildings();
+    createTrees();
+    createStreetlights();
+    createCars();
+
+    window.addEventListener('resize', onResize);
+    renderer.setAnimationLoop(animate);
+
+    clearTimeout(window.loadTimer);
+    document.getElementById('overlay').hidden = true;
+  } catch (error) {
+    console.error(error);
+    fail('The 3D city could not start: ' + error.message);
+  }
+}
+
+function fail(text) {
+  clearTimeout(window.loadTimer);
+  window.showError(text);
+}
+
+/* ---------- Setup ---------- */
+
+function createRenderer() {
+  renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  document.getElementById('scene').appendChild(renderer.domElement);
+
+  renderer.domElement.addEventListener('webglcontextlost', (event) => {
+    event.preventDefault();
+    fail('The graphics context was lost. Please reload the page.');
+  });
+
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8ecdf5);
+}
+
+function createCamera(OrbitControls) {
+  camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 3000);
+  controls = new OrbitControls(camera, renderer.domElement);
+  controls.enableDamping = true;
+  controls.screenSpacePanning = false; // pan along the ground
+  controls.maxPolarAngle = Math.PI / 2.15; // stay above ground
+  controls.minDistance = 20;
+  controls.addEventListener('start', () => { userMovedCamera = true; });
+  fitCity();
+}
+
+// Places the camera so the whole city is visible on any screen shape
+function fitCity() {
+  const tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const distance = Math.max(135 / (tan * camera.aspect), 85 / tan) * 1.05;
+  camera.position.set(0, distance * 0.72, distance * 0.69);
+  controls.target.set(0, 0, 0);
+  controls.maxDistance = Math.max(600, distance * 1.5);
   controls.update();
 }
-resetView();
-addEventListener('keydown', e => { if (e.key.toLowerCase() === 'r') resetView(); });
 
-/* ---------- Sky and lighting ---------- */
-const sky = new THREE.Mesh(new THREE.SphereGeometry(4000, 32, 20), new THREE.ShaderMaterial({
-  side: THREE.BackSide, depthWrite: false, depthTest: false, fog: false,
-  uniforms: {
-    top: { value: new THREE.Color(0x2f78d0) },
-    low: { value: new THREE.Color(0xbcd7ee) },
-    white: { value: new THREE.Color(0xffffff) }
-  },
-  vertexShader: `varying vec3 vDir;
-    void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-  fragmentShader: `uniform vec3 top, low, white; varying vec3 vDir;
-    float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
-    float noise(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f);
-      return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
-    void main(){
-      vec3 d = normalize(vDir);
-      float h = max(d.y, 0.0);
-      vec3 c = mix(low, top, pow(h, 0.55));
-      vec2 p = d.xz / (h + 0.18) * 2.2;
-      float n = 0.0, a = 0.5;
-      for (int i = 0; i < 5; i++) { n += a * noise(p); p *= 2.1; a *= 0.5; }
-      c = mix(c, white, smoothstep(0.5, 0.78, n) * smoothstep(0.02, 0.2, h) * 0.85);
-      gl_FragColor = vec4(c, 1.0);
-      #include <colorspace_fragment>
-    }`
-}));
-sky.renderOrder = -1;
-sky.frustumCulled = false;
-const skyScene = new THREE.Scene();
-skyScene.add(sky);
-const pmrem = new THREE.PMREMGenerator(renderer);
-const envMap = pmrem.fromScene(skyScene, 0, 1, 10000).texture;
-pmrem.dispose();
-scene.add(sky);
+function createLights() {
+  scene.add(new THREE.HemisphereLight(0xcfe9ff, 0x567a3a, 1.4));
 
-scene.add(new THREE.HemisphereLight(0xcfe6ff, 0x8a8170, 1.5));
-const sun = new THREE.DirectionalLight(0xfff4e0, 2.4);
-sun.castShadow = true;
-sun.shadow.mapSize.set(4096, 4096);
-Object.assign(sun.shadow.camera, { left: -400, right: 400, top: 400, bottom: -400, near: 10, far: 1500 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.5;
-scene.add(sun, sun.target);
-
-/* ---------- Instancing: one draw call per object type ---------- */
-const std = (color, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.9, ...extra });
-const boxGeo = new THREE.BoxGeometry(1, 1, 1);
-const batches = new Map();
-function batch(name, geo, mat, cast = true) {
-  batches.set(name, { geo, mat, cast, items: [] });
-}
-function put(name, x, y, z, sx = 1, sy = 1, sz = 1, ry = 0, color = 0xffffff) {
-  batches.get(name).items.push({ x, y, z, sx, sy, sz, ry, color });
-}
-function flushBatches() {
-  const o = new THREE.Object3D(), c = new THREE.Color();
-  for (const { geo, mat, cast, items } of batches.values()) {
-    if (!items.length) continue;
-    const mesh = new THREE.InstancedMesh(geo, mat, items.length);
-    items.forEach((it, i) => {
-      o.position.set(it.x, it.y, it.z);
-      o.scale.set(it.sx, it.sy, it.sz);
-      o.rotation.set(0, it.ry, 0);
-      o.updateMatrix();
-      mesh.setMatrixAt(i, o.matrix);
-      mesh.setColorAt(i, c.set(it.color));
-    });
-    mesh.castShadow = cast;
-    mesh.receiveShadow = true;
-    scene.add(mesh);
-  }
+  const sun = new THREE.DirectionalLight(0xfff0d0, 2.2);
+  sun.position.set(80, 140, 60);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, far: 400 });
+  sun.shadow.bias = -0.0005;
+  scene.add(sun);
 }
 
-/* ---------- Textures ---------- */
-function canvasTexture(w, h, draw) {
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'));
-  const t = new THREE.CanvasTexture(cv);
-  t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  return t;
+/* ---------- Helpers ---------- */
+
+function mat(color) {
+  if (!materials[color]) {
+    materials[color] = new THREE.MeshLambertMaterial({ color });
+  }
+  return materials[color];
 }
-const facade = canvasTexture(384, 358, g => {
-  g.fillStyle = '#b4b4b1'; g.fillRect(0, 0, 384, 358);
-  for (let i = 0; i < 2500; i++) {
-    g.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.07)';
-    g.fillRect(rand() * 384, rand() * 358, 3, 3);
-  }
-  const fh = 358 / CFG.floors;
-  for (let f = 0; f < CFG.floors; f++) {
-    g.fillStyle = '#989895'; g.fillRect(0, f * fh, 384, 2);
-    for (let i = 0; i < 6; i++) {
-      const x = i * 64 + 19, y = f * fh + 13;
-      g.fillStyle = '#d8d8d4'; g.fillRect(x - 2, y - 2, 30, 30);
-      g.fillStyle = pick(['#263746', '#31495c', '#3f5d73']); g.fillRect(x, y, 26, 26);
-      g.fillStyle = '#c8d0d4'; g.fillRect(x + 12, y, 2, 26);
-    }
-  }
-});
-facade.colorSpace = THREE.SRGBColorSpace;
 
-// tileable ripple normal map for the river
-const ripples = canvasTexture(256, 256, g => {
-  const img = g.createImageData(256, 256), k = Math.PI * 2 / 256;
-  for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-    const nx = 0.25 * Math.cos(k * (3 * x + 5 * y)) + 0.2 * Math.cos(k * (11 * x - 4 * y));
-    const ny = 0.25 * Math.cos(k * (7 * y - 2 * x)) + 0.2 * Math.cos(k * (9 * y + 8 * x));
-    img.data.set([128 + nx * 127, 128 + ny * 127, 235, 255], (y * 256 + x) * 4);
-  }
-  g.putImageData(img, 0, 0);
-});
-ripples.wrapS = ripples.wrapT = THREE.RepeatWrapping;
-
-/* ---------- Ground and river ---------- */
-// A strip following z; a(z) and b(z) each return [x, y]
-function ribbon(a, b, mat, z0 = -2600, z1 = 2600, step = 10) {
-  const pos = [], uv = [], idx = [];
-  const n = Math.ceil((z1 - z0) / step);
-  for (let i = 0; i <= n; i++) {
-    const z = z0 + (z1 - z0) * i / n;
-    for (const [x, y] of [a(z), b(z)]) { pos.push(x, y, z); uv.push(x / 60, z / 60); }
-    if (i < n) { const v = i * 2; idx.push(v, v + 2, v + 1, v + 1, v + 2, v + 3); }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  const mesh = new THREE.Mesh(geo, mat);
+function addMesh(geometry, material, x, y, z, parent = scene) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(x, y, z);
+  mesh.castShadow = true;
   mesh.receiveShadow = true;
-  scene.add(mesh);
+  parent.add(mesh);
   return mesh;
 }
-const W = CFG.riverHalf;
-const at = (off, y) => z => [riverX(z) + off, y];
-function buildTerrain() {
-  const ground = std(0x8f948a, { side: THREE.DoubleSide });
-  const stone = std(0x9c968a, { side: THREE.DoubleSide });
-  const paving = std(0xc8c1b3);
-  ribbon(() => [-2800, 0], at(-W, 0), ground);
-  ribbon(at(W, 0), () => [2800, 0], ground);
-  ribbon(at(-W, -4), at(-W, 0.6), stone);   // embankment walls
-  ribbon(at(W, 0.6), at(W, -4), stone);
-  ribbon(at(-W - 18, 0.06), at(-W, 0.06), paving);
-  ribbon(at(W, 0.06), at(W + 18, 0.06), paving);
-  ribbon(at(-W, -2.5), at(W, -2.5), new THREE.MeshStandardMaterial({
-    color: 0x1d6a80, roughness: 0.12, metalness: 0.35, envMap,
-    normalMap: ripples, normalScale: new THREE.Vector2(0.45, 0.45)
-  }));
+
+function addBox(w, h, d, color, x, y, z, parent) {
+  return addMesh(new THREE.BoxGeometry(w, h, d), mat(color), x, y, z, parent);
 }
 
-/* ---------- Reusable generators ---------- */
-function addBuilding(x, z, w = 24, d = 24) {
-  const h = CFG.floors * CFG.floorH;
-  const tint = pick([0xffffff, 0xe6e6e6, 0xd4d6d8, 0xf0ede8]);
-  put('building', x, h / 2 + 0.3, z, w, h, d, 0, tint);
-  put('parapet', x, h + 0.8, z - d / 2 + 0.3, w, 1, 0.6);
-  put('parapet', x, h + 0.8, z + d / 2 - 0.3, w, 1, 0.6);
-  put('parapet', x - w / 2 + 0.3, h + 0.8, z, 0.6, 1, d);
-  put('parapet', x + w / 2 - 0.3, h + 0.8, z, 0.6, 1, d);
-  put('parapet', x + (rand() - 0.5) * 10, h + 1.6, z + (rand() - 0.5) * 10, 5, 2.6, 4);
-}
-function addTree(x, z, s = 1) {
-  put('trunk', x, 2 * s, z, s, 4 * s, s);
-  put('leaves', x, 5.8 * s, z, 3.2 * s, 3.6 * s, 3.2 * s, rand() * 6, pick([0x3f7d32, 0x4f9140, 0x356b2c]));
-}
-function addStreetlight(x, z, ry) {
-  put('pole', x, 4, z, 0.3, 8, 0.3);
-  const dx = Math.cos(ry), dz = -Math.sin(ry);       // arm points toward the road
-  put('pole', x + dx, 8, z + dz, 2.2, 0.2, 0.2, ry);
-  put('lamp', x + dx * 2, 7.85, z + dz * 2, 1, 0.3, 0.6, ry);
-}
-function addCar(x, z, ry, y = 0) {
-  const color = pick([0xc9352b, 0x2563b8, 0xf2f2f2, 0x23272b, 0xe8a317]);
-  put('car', x, y + 1, z, 2.2, 0.9, 4.6, ry, color);
-  put('glass', x, y + 1.8, z, 2, 0.8, 2.4, ry);
-  for (const side of [-1.5, 1.5]) put('wheels', x + Math.sin(ry) * side, y + 0.55, z + Math.cos(ry) * side, 2.4, 0.8, 0.8, ry);
-}
-function addRoad(x, z, length, alongX) {
-  if (length <= 0) return;
-  const size = (l, w) => alongX ? [l, w] : [w, l];
-  const [sx, sz] = size(length, CFG.road);
-  put('asphalt', x, alongX ? 0.09 : 0.07, z, sx, 0.1, sz);
-  for (let d = -length / 2 + 14; d < length / 2 - 14; d += 9) {
-    const [mx, mz] = size(4, 0.35);
-    put('paint', x + (alongX ? d : 0), 0.17, z + (alongX ? 0 : d), mx, 0.04, mz);
-  }
-}
-function addCrossing(x, z, alongX) {          // zebra stripes across one road
-  for (let o = -5; o <= 5; o += 2)
-    put('paint', x + (alongX ? 0 : o), 0.18, z + (alongX ? o : 0), alongX ? 4 : 1, 0.04, alongX ? 1 : 4);
-}
-function addBoat(z, offset) {
-  const x = riverX(z) + offset, ry = Math.atan((riverX(z + 1) - riverX(z - 1)) / 2);
-  put('white', x, -1.8, z, 5, 1.6, 12, ry);
-  put('bow', x + Math.sin(ry) * 8, -1.8, z + Math.cos(ry) * 8, 3.5, 1.6, 4, ry);
-  put('white', x - Math.sin(ry) * 1.5, -0.1, z - Math.cos(ry) * 1.5, 3.2, 1.8, 4, ry);
-}
-function addBridge(z) {
-  const cx = riverX(z), len = W * 2 + 40;
-  put('concrete', cx, -0.55, z, len, 1.2, 19);
-  addRoad(cx, z, len, true);
-  for (const off of [-22, 22]) put('concrete', cx + off, -3, z, 6, 4, 17);
-  for (const side of [-9, 9]) {
-    put('concrete', cx, 1.6, z + side, len, 0.3, 0.4);
-    for (let o = -len / 2; o <= len / 2; o += 5) put('concrete', cx + o, 0.8, z + side, 0.3, 1.6, 0.3);
-  }
-  addCar(cx - 20, z + 3.5, Math.PI / 2);
-  addCar(cx + 25, z - 3.5, -Math.PI / 2);
+function canvasTexture(width, height, draw) {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  draw(canvas.getContext('2d'));
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  return texture;
 }
 
-/* ---------- City layout ---------- */
-function clearOfRiver(x0, x1, z0, z1) {
-  for (let z = z0; z <= z1; z += 3) {
-    const [lo, hi] = corridor(z);
-    if (x1 > lo && x0 < hi) return false;
-  }
-  return true;
+/* ---------- Ground, river, roads ---------- */
+
+function createGround() {
+  addBox(WORLD.width, 4, WORLD.depth, 0x6fae45, 0, -2, 0);
 }
-function buildCity() {
-  const P = CFG.pitch;
-  for (let i = -CFG.cells; i < CFG.cells; i++) for (let k = -CFG.cells; k < CFG.cells; k++) {
-    for (const dx of [24, 56]) for (const dz of [24, 56]) {
-      const x = i * P + dx + (dx < 40 ? -1 : 1), z = k * P + dz + (dz < 40 ? -1 : 1);
-      if (!clearOfRiver(x - 17, x + 17, z - 17, z + 17)) continue;
-      put('sidewalk', x, 0.2, z, 33, 0.3, 33);
-      addBuilding(x, z);
+
+function createRiver() {
+  waterTexture = canvasTexture(128, 128, (ctx) => {
+    ctx.fillStyle = '#2383cf';
+    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#5fb0e8';
+    for (let i = 0; i < 18; i++) {
+      ctx.fillRect((i * 53) % 110, (i * 29) % 126, 16, 2);
+    }
+  });
+  waterTexture.repeat.set(8, 1);
+
+  const water = new THREE.Mesh(
+    new THREE.PlaneGeometry(WORLD.width, WORLD.riverWidth),
+    new THREE.MeshLambertMaterial({ map: waterTexture })
+  );
+  water.rotation.x = -Math.PI / 2;
+  water.position.y = 0.05;
+  water.receiveShadow = true;
+  scene.add(water);
+
+  // Stone embankments
+  for (const side of [-1, 1]) {
+    addBox(WORLD.width, 0.8, 1, 0xb8b2a4, 0, 0.2, side * (WORLD.riverWidth / 2 + 0.5));
+  }
+}
+
+function createRoads() {
+  const { width, depth, roadZ, roadWidth, bridgeX } = WORLD;
+  const road = 0x3b3f45;
+  const walk = 0xc9c6bd;
+
+  for (const side of [-1, 1]) {
+    addBox(width, 0.2, roadWidth, road, 0, 0.1, side * roadZ);
+    for (let x = -width / 2 + 4; x < width / 2; x += 8) {
+      addBox(3.5, 0.05, 0.35, 0xffffff, x, 0.22, side * roadZ);
+    }
+
+    // Sidewalks, with gaps where the bridge roads pass
+    for (const [from, to] of [[-120, -50], [-40, 40], [50, 120]]) {
+      addBox(to - from, 0.3, 5, walk, (from + to) / 2, 0.15, side * 18.5);
+      addBox(to - from, 0.3, 4, walk, (from + to) / 2, 0.15, side * 33);
+    }
+
+    // Streets leading from the bridges into the city
+    const start = roadZ + roadWidth / 2;
+    const length = depth / 2 - start;
+    for (const x of bridgeX) {
+      addBox(roadWidth, 0.2, length, road, x, 0.1, side * (start + length / 2));
     }
   }
-  for (let i = -CFG.cells; i <= CFG.cells; i++) for (let k = -CFG.cells; k < CFG.cells; k++) {
-    const line = i * P, a = k * P, mid = a + P / 2, near = Math.abs(line) <= 560 && Math.abs(mid) <= 560;
-    // north-south segment: only where it stays dry
-    if (clearOfRiver(line - 7, line + 7, a, a + P)) {
-      addRoad(line, mid, P, false);
-      if (near) {
-        addStreetlight(line - 8.5, mid, 0);
-        addCrossing(line, a + 11, false);
-        addCrossing(line, a + P - 11, false);
-        if (rand() < 0.12) addCar(line + 3.5, mid + 12, Math.PI);
-        if (rand() < 0.12) addCar(line - 3.5, mid - 12, 0);
+}
+
+function createBridges() {
+  const span = 2 * (WORLD.roadZ - WORLD.roadWidth / 2);
+
+  for (const x of WORLD.bridgeX) {
+    addBox(WORLD.roadWidth, 0.2, span, 0x3b3f45, x, 0.1, 0);
+    addBox(WORLD.roadWidth + 2, 1, WORLD.riverWidth + 2, 0x8d8a85, x, -0.42, 0);
+
+    for (const side of [-1, 1]) {
+      const edge = x + side * (WORLD.roadWidth / 2 + 0.5);
+      addBox(0.6, 0.6, WORLD.riverWidth + 2, 0xc0392b, edge, 2, 0);
+      for (let z = -15; z <= 15; z += 5) {
+        addBox(0.5, 2, 0.5, 0xc0392b, edge, 0.9, z);
       }
-    }
-    // east-west segment: clipped at the riverside (bridges cross separately)
-    const [lo, hi] = corridor(line);
-    const spans = [[a, Math.min(a + P, lo)], [Math.max(a, hi), a + P]];
-    if (a >= hi || a + P <= lo) spans.splice(0, 2, [a, a + P]);
-    if (CFG.bridges.includes(line)) {       // approach roads meet the bridge ends
-      spans[0] = [a, Math.min(a + P, riverX(line) - W - 20)];
-      spans[1] = [Math.max(a, riverX(line) + W + 20), a + P];
-      if (a >= spans[1][0] || a + P <= spans[0][1]) spans.splice(0, 2, [a, a + P]);
-    }
-    for (const [s, e] of spans) {
-      if (e - s < 4) continue;
-      addRoad((s + e) / 2, line, e - s, true);
-      if (near && e - s === P) {
-        addStreetlight((s + e) / 2, line - 8.5, -Math.PI / 2);
-        addCrossing(a + 11, line, true);
-        addCrossing(a + P - 11, line, true);
+      // Two towers per side make the bridges easy to find
+      for (const z of [-10, 10]) {
+        addBox(1.2, 9, 1.2, 0xc0392b, edge, 4.5, z);
       }
     }
   }
-  CFG.bridges.forEach(addBridge);
-
-  // distant skyline, reaching into the haze
-  for (let x = -1600; x <= 1600; x += 80) for (let z = -2200; z <= 1600; z += 80) {
-    if (Math.abs(x + 40) < EDGE && Math.abs(z + 40) < EDGE) continue;
-    if (clearOfRiver(x + 10, x + 70, z + 10, z + 70)) put('building', x + 40, 11.2, z + 40, 52, 22.4, 52, 0, 0xd8dce0);
-  }
-}
-function buildRiverside() {
-  for (let z = -900; z < 900; z += 14) {
-    if (CFG.bridges.some(b => Math.abs(b - z) < 16)) continue;
-    for (const side of [-1, 1]) addTree(riverX(z) + side * (W + 8), z);
-  }
-  for (let z = -900; z <= 900; z += 90) { addBoatIfClear(z); }
-  // park on the left bank
-  const [z0, z1] = CFG.park;
-  ribbon(at(-W - 78, 0.1), at(-W - 18, 0.1), std(0x5f9b45), z0, z1, 5);
-  ribbon(at(-W - 47, 0.14), at(-W - 42, 0.14), std(0xd8c49a), z0, z1, 5);
-  for (let i = 0; i < 90; i++) {
-    const z = z0 + 5 + rand() * (z1 - z0 - 10), off = 22 + rand() * 52;
-    if (Math.abs(off - 44.5) > 6) addTree(riverX(z) - W - off, z, 0.7 + rand() * 0.6);
-  }
-  for (let z = z0 + 20; z < z1; z += 30) {
-    put('wood', riverX(z) - W - 40, 0.8, z, 1, 0.3, 3.5);
-    put('wood', riverX(z) - W - 39.5, 1.4, z, 0.2, 0.9, 3.5);
-  }
-}
-function addBoatIfClear(z) {
-  if (Math.abs(z) < 600 && !CFG.bridges.some(b => Math.abs(b - z) < 40)) addBoat(z, rand() * 40 - 20);
 }
 
-/* ---------- Build ---------- */
-const concreteRoof = std(0x77787a);
-const wall = std(0xffffff, { map: facade });
-batch('building', boxGeo, [wall, wall, concreteRoof, concreteRoof, wall, wall]);
-batch('parapet', boxGeo, std(0x9a9a98));
-batch('concrete', boxGeo, std(0xb6b2aa));
-batch('sidewalk', boxGeo, std(0xbdb9b0), false);
-batch('asphalt', boxGeo, std(0x3b3e42), false);
-batch('paint', boxGeo, std(0xf1f1ec), false);
-batch('trunk', new THREE.CylinderGeometry(0.35, 0.5, 1, 6), std(0x6b4a2f));
-batch('leaves', new THREE.IcosahedronGeometry(1, 1), std(0xffffff, { flatShading: true }));
-batch('pole', boxGeo, std(0x4a5055, { metalness: 0.5, roughness: 0.5 }));
-batch('lamp', boxGeo, std(0xfff2c4, { emissive: 0x665522 }));
-batch('car', boxGeo, std(0xffffff, { roughness: 0.35, metalness: 0.3, envMap }));
-batch('glass', boxGeo, std(0x1c3040, { roughness: 0.1, metalness: 0.6, envMap }));
-batch('wheels', boxGeo, std(0x151515));
-batch('white', boxGeo, std(0xf7f7f4, { roughness: 0.5 }));
-const bowGeo = new THREE.CylinderGeometry(0, 1, 1, 4).rotateX(Math.PI / 2).rotateZ(Math.PI / 4).scale(1, 0.7071, 1);
-batch('bow', bowGeo, std(0xf7f7f4, { roughness: 0.5 }));
-batch('wood', boxGeo, std(0x8a5a32));
+/* ---------- City objects ---------- */
 
-buildTerrain();
-buildCity();
-buildRiverside();
-flushBatches();
+function createBuildings() {
+  const windows = canvasTexture(64, 64, (ctx) => {
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, 64, 64);
+    ctx.fillStyle = '#274a66';
+    ctx.fillRect(14, 14, 36, 36);
+  });
+  const greys = [0x9aa0a6, 0xb4b8bc, 0x82888f, 0xa8a5a0];
+  const walls = greys.map((color) => new THREE.MeshLambertMaterial({ color, map: windows }));
 
-/* ---------- Loop ---------- */
-// Future stages: push update(dt) functions here (player, vehicles, missions…)
-const systems = [
-  dt => { ripples.offset.x += dt * 0.012; ripples.offset.y += dt * 0.025; }
-];
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.05);
-  systems.forEach(update => update(dt));
-  // keep the target inside the city, moving the camera with it
-  const t = controls.target, before = t.clone();
-  t.set(THREE.MathUtils.clamp(t.x, -EDGE, EDGE), 0, THREE.MathUtils.clamp(t.z, -EDGE, EDGE));
-  camera.position.add(t.clone().sub(before));
+  let index = 0;
+  for (const z of [-68, -47, 47, 68]) {
+    for (let x = -108; x <= 108; x += 18) {
+      if (WORLD.bridgeX.some((b) => Math.abs(x - b) < 13)) continue;
+
+      index++;
+      const w = 10 + (index % 3) * 2;
+      const d = 10 + (index % 2) * 3;
+      const h = 9 + ((index * 7) % 6) * 4;
+
+      // Repeat the window texture to match each face's size
+      const geometry = new THREE.BoxGeometry(w, h, d);
+      const uv = geometry.attributes.uv;
+      for (let i = 0; i < uv.count; i++) {
+        const faceWidth = i < 8 ? d : w; // first 8 vertices are the x-facing sides
+        uv.setXY(i, uv.getX(i) * Math.round(faceWidth / 3), uv.getY(i) * Math.round(h / 4));
+      }
+
+      const wall = walls[index % walls.length];
+      const roof = mat(0x5d6268);
+      addMesh(geometry, [wall, wall, roof, roof, wall, wall], x, h / 2, z);
+      addBox(w * 0.4, 1.2, d * 0.4, 0x6d7278, x, h + 0.6, z);
+    }
+  }
+}
+
+function createTrees() {
+  const trunk = new THREE.CylinderGeometry(0.3, 0.45, 2, 6);
+  const crown = new THREE.IcosahedronGeometry(1.7, 0);
+
+  for (const side of [-1, 1]) {
+    for (let x = -114; x <= 114; x += 9) {
+      if (WORLD.bridgeX.some((b) => Math.abs(x - b) < 8)) continue;
+      addMesh(trunk, mat(0x7a5230), x, 1.3, side * 18);
+      addMesh(crown, mat(x % 2 ? 0x2f7d32 : 0x3f9142), x, 3.5, side * 18);
+    }
+  }
+}
+
+function createStreetlights() {
+  const pole = new THREE.CylinderGeometry(0.12, 0.18, 5, 6);
+  const lamp = new THREE.SphereGeometry(0.45, 8, 6);
+  const glow = new THREE.MeshBasicMaterial({ color: 0xffe38a });
+
+  for (const z of [-32, -20.2, 20.2, 32]) {
+    for (let x = -109.5; x <= 110; x += 18) {
+      if (WORLD.bridgeX.some((b) => Math.abs(x - b) < 7)) continue;
+      addMesh(pole, mat(0x2c3036), x, 2.8, z);
+      addMesh(lamp, glow, x, 5.5, z);
+    }
+  }
+}
+
+function createCar(color, x, z) {
+  const car = new THREE.Group();
+  addBox(4.4, 1, 2.2, color, 0, 1, 0, car);
+  addBox(2.2, 0.9, 2, 0xdcefff, -0.3, 1.9, 0, car);
+
+  const wheel = new THREE.CylinderGeometry(0.55, 0.55, 0.4, 10);
+  wheel.rotateX(Math.PI / 2);
+  for (const wx of [-1.4, 1.4]) {
+    for (const wz of [-1.1, 1.1]) {
+      addMesh(wheel, mat(0x17181a), wx, 0.75, wz, car);
+    }
+  }
+
+  car.position.set(x, 0, z);
+  scene.add(car);
+  return car;
+}
+
+// Parked in their lanes for now; keep the returned groups when adding traffic
+function createCars() {
+  createCar(0xe74c3c, -85, -23.5);
+  createCar(0xf2b705, -15, -28.5);
+  createCar(0x2d6cdf, 70, -23.5);
+  createCar(0xffffff, -65, 28.5);
+  createCar(0x8e44ad, 12, 23.5);
+  createCar(0xe67e22, 95, 28.5);
+}
+
+/* ---------- Loop and resize ---------- */
+
+function animate(time) {
+  waterTexture.offset.x = (time * 0.00002) % 1;
   controls.update();
-  sky.position.copy(camera.position);
-  sun.target.position.copy(t);
-  sun.position.set(t.x + 200, 500, t.z + 150);
   renderer.render(scene, camera);
-});
+}
 
-addEventListener('resize', () => {
-  camera.aspect = innerWidth / innerHeight;
+function onResize() {
+  camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth, innerHeight);
-});
-document.getElementById('status').textContent = '';
+  renderer.setSize(window.innerWidth, window.innerHeight);
+  if (!userMovedCamera) fitCity();
+}
