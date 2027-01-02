@@ -1,43 +1,3139 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Open World Delivery Tycoon</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Open World Delivery Tycoon — 3D Architectural City & Logistics Empire</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: #0f172a;
+      font-family: 'Inter', sans-serif;
     }
-  }
-  </script>
+    #game-canvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; display: block; z-index: 1;
+    }
+    .glass-panel {
+      background: rgba(15, 23, 42, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .glass-light {
+      background: rgba(30, 41, 59, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+    @keyframes pulseBeacon {
+      0%, 100% { transform: scale(1); opacity: 0.95; }
+      50% { transform: scale(1.06); opacity: 1; }
+    }
+    .pulse-badge { animation: pulseBeacon 2s infinite ease-in-out; }
+  </style>
 </head>
-<body>
-  <main id="scene"></main>
+<body class="text-slate-100">
 
-  <header id="title">
-    <h1>Open World Delivery Tycoon</h1>
-    <p>Drag to rotate, scroll or pinch to zoom, right-drag or two fingers to pan.</p>
-  </header>
+  <!-- 3D Viewport Canvas -->
+  <canvas id="game-canvas"></canvas>
 
-  <div id="overlay" role="status">
-    <p id="message">Building the city…</p>
+  <!-- Main Title / Start Overlay -->
+  <div id="start-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/75 backdrop-blur-md p-4">
+    <div class="glass-panel max-w-2xl w-full rounded-3xl p-6 sm:p-8 border border-amber-400/30 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <span class="px-3 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold tracking-wider uppercase border border-amber-400/30">3D Open World Simulator</span>
+        <span class="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-bold tracking-wider uppercase border border-emerald-400/30">v1.0 Playable</span>
+      </div>
+      <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-white mb-2">
+        OPEN WORLD <span class="text-amber-400">DELIVERY TYCOON</span>
+      </h1>
+      <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+        Start broke on the riverfront of a living architectural metropolis—from colorful Old Town gables, a Gothic Cathedral, and Parisian Mansard boulevards to Courtyard green-roof blocks, a Deconstructivist landmark, and Glass Skybridge towers. Walk, cycle, ride motorcycles, work side jobs, survive, and build a logistics empire.
+      </p>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-xs">
+        <div class="glass-light rounded-2xl p-3.5">
+          <div class="font-bold text-amber-300 mb-1">1. Explore & Traverse</div>
+          <p class="text-slate-300">Walk, buy a Bicycle ($120), or ride a Motorcycle ($650) across 7 architectural districts & river bridges.</p>
+        </div>
+        <div class="glass-light rounded-2xl p-3.5">
+          <div class="font-bold text-cyan-300 mb-1">2. Deliver & Side Hustle</div>
+          <p class="text-slate-300">10 delivery contract tiers, 9 alternative shifts, hidden cash briefcases, and moral choices.</p>
+        </div>
+        <div class="glass-light rounded-2xl p-3.5">
+          <div class="font-bold text-emerald-300 mb-1">3. Found Your Empire</div>
+          <p class="text-slate-300">Register a company ($1,000), rent HQ, hire AI couriers, buy fleet vehicles, and dominate rivals.</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-white/10">
+        <div class="text-xs text-slate-400">
+          <span class="text-slate-200 font-semibold">Controls:</span> WASD / Arrows to Move • Drag Mouse to Orbit • E to Interact • Tab / M for Tablet
+        </div>
+        <div class="flex gap-3 w-full sm:w-auto justify-end">
+          <button id="btn-load-start" class="hidden px-5 py-3 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-semibold text-sm transition cursor-pointer">
+            Continue Saved Game
+          </button>
+          <button id="btn-start-game" class="px-6 py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-extrabold text-sm shadow-lg shadow-amber-500/25 transition cursor-pointer">
+            Start New Life ($25 Cash)
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 
-  <!-- Runs even if main.js never loads, so the loading screen cannot hang -->
+  <!-- Top HUD Bar -->
+  <div id="hud-top" class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-start justify-between gap-2 pointer-events-none">
+    <!-- Finances & Status -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3 sm:gap-4 pointer-events-auto">
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Cash</div>
+        <div id="hud-cash" class="mono text-base sm:text-lg font-bold text-emerald-400">$25</div>
+      </div>
+      <div class="h-7 w-px bg-white/10"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Bank / Debt</div>
+        <div class="mono text-xs sm:text-sm font-semibold">
+          <span id="hud-bank" class="text-cyan-300">$0</span>
+          <span class="text-slate-500">/</span>
+          <span id="hud-debt" class="text-rose-400">$0</span>
+        </div>
+      </div>
+      <div class="h-7 w-px bg-white/10"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Reputation</div>
+        <div id="hud-rep" class="mono text-xs sm:text-sm font-bold text-amber-300">50 ★</div>
+      </div>
+      <div class="h-7 w-px bg-white/10 hidden md:block"></div>
+      <div class="hidden md:block">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">District</div>
+        <div id="hud-district" class="text-xs font-bold text-white">Old Town Waterfront</div>
+      </div>
+      <div class="h-7 w-px bg-white/10"></div>
+      <div>
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">Transport</div>
+        <div id="hud-vehicle" class="text-xs font-bold text-sky-300">On Foot</div>
+      </div>
+    </div>
+
+    <!-- Survival Bars & World Clock -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center gap-3 pointer-events-auto">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-[11px]">
+        <div class="w-20">
+          <div class="flex justify-between text-slate-300 font-medium mb-0.5"><span>Health</span><span id="val-health">100</span></div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="bar-health" class="h-full bg-rose-500 transition-all" style="width:100%"></div></div>
+        </div>
+        <div class="w-20">
+          <div class="flex justify-between text-slate-300 font-medium mb-0.5"><span>Hunger</span><span id="val-hunger">85</span></div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="bar-hunger" class="h-full bg-amber-400 transition-all" style="width:85%"></div></div>
+        </div>
+        <div class="w-20">
+          <div class="flex justify-between text-slate-300 font-medium mb-0.5"><span>Thirst</span><span id="val-thirst">85</span></div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="bar-thirst" class="h-full bg-cyan-400 transition-all" style="width:85%"></div></div>
+        </div>
+        <div class="w-20">
+          <div class="flex justify-between text-slate-300 font-medium mb-0.5"><span>Energy</span><span id="val-energy">90</span></div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="bar-energy" class="h-full bg-emerald-400 transition-all" style="width:90%"></div></div>
+        </div>
+      </div>
+      <div id="hud-fuel-wrap" class="hidden w-20 text-[11px]">
+        <div class="flex justify-between text-orange-300 font-medium mb-0.5"><span>Fuel</span><span id="val-fuel">100%</span></div>
+        <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden"><div id="bar-fuel" class="h-full bg-orange-500 transition-all" style="width:100%"></div></div>
+      </div>
+      <div class="h-7 w-px bg-white/10"></div>
+      <div class="text-right">
+        <div id="hud-time" class="mono text-xs sm:text-sm font-bold text-white">Day 1 • 12:00</div>
+        <div id="hud-weather" class="text-[10px] text-amber-300 font-medium">☀ Clear Midday</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Active Mission Tracker (Left Side below Top HUD) -->
+  <div id="active-mission-box" class="fixed top-24 left-3 z-20 max-w-xs w-full glass-panel rounded-2xl p-3.5 hidden">
+    <div class="flex items-center justify-between mb-1">
+      <span id="mission-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider bg-cyan-500/20 text-cyan-300 border border-cyan-400/30">Active Delivery</span>
+      <span id="mission-timer" class="mono text-xs font-bold text-amber-300">02:30</span>
+    </div>
+    <div id="mission-title" class="font-bold text-sm text-white mb-0.5">Artisan Pizza Express</div>
+    <div id="mission-step" class="text-xs text-cyan-300 font-medium mb-1">Step 1: Go to Cyan Pickup Beacon</div>
+    <div id="mission-meta" class="text-[11px] text-slate-300 flex justify-between mb-2">
+      <span id="mission-dist">Dist: 140m</span>
+      <span id="mission-pay" class="text-emerald-400 font-bold">Pay: $38</span>
+    </div>
+    <div class="flex gap-1.5">
+      <button id="btn-mission-unethical" class="flex-1 px-2 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 text-rose-300 border border-rose-500/30 text-[10px] font-semibold transition cursor-pointer" title="Eat food or keep parcel for quick gain at the cost of reputation & police heat">
+        Steal / Eat Cargo
+      </button>
+      <button id="btn-mission-cancel" class="px-2.5 py-1 rounded-lg bg-slate-700/80 hover:bg-slate-600 text-slate-200 text-[10px] font-semibold transition cursor-pointer">
+        Abandon
+      </button>
+    </div>
+  </div>
+
+  <!-- Mini-Map / GPS Radar (Top Right below HUD) -->
+  <div class="fixed top-24 right-3 z-20 flex flex-col items-end gap-2 pointer-events-none">
+    <div class="glass-panel rounded-2xl p-2 pointer-events-auto">
+      <canvas id="minimap-canvas" width="156" height="156" class="rounded-xl block bg-slate-900"></canvas>
+      <div class="flex items-center justify-between text-[10px] text-slate-400 mt-1.5 px-1">
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>Pickup</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-amber-400 inline-block"></span>Drop</span>
+        <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>POI</span>
+      </div>
+    </div>
+
+    <!-- Quick Action Buttons -->
+    <div class="flex flex-col gap-1.5 pointer-events-auto">
+      <button id="btn-open-tablet" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs shadow-lg flex items-center gap-2 transition cursor-pointer">
+        <span>📱 Courier Tablet</span>
+        <span class="px-1.5 py-0.5 rounded bg-slate-950/20 text-[10px]">TAB</span>
+      </button>
+      <button id="btn-quick-vehicle" class="px-3.5 py-2 rounded-xl glass-panel hover:bg-slate-800 text-white font-semibold text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+        <span>🚲 Switch Ride</span>
+        <span class="text-[10px] text-slate-400">V</span>
+      </button>
+      <button id="btn-open-cheats" class="px-3.5 py-1.5 rounded-xl glass-panel hover:bg-slate-800 text-purple-300 font-semibold text-xs flex items-center justify-between gap-2 transition cursor-pointer">
+        <span>⚡ Sandbox / Cheats</span>
+        <span class="text-[10px] text-slate-400">~</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Context Interaction Prompt (Bottom Center) -->
+  <div id="interact-prompt" class="fixed bottom-24 left-1/2 -translate-x-1/2 z-20 hidden pointer-events-auto">
+    <button id="btn-interact-prompt" class="pulse-badge glass-panel px-5 py-2.5 rounded-2xl border border-amber-400/50 flex items-center gap-3 shadow-xl cursor-pointer hover:bg-slate-800/90 transition">
+      <span class="w-7 h-7 rounded-lg bg-amber-400 text-slate-950 font-extrabold text-xs flex items-center justify-center">E</span>
+      <div class="text-left">
+        <div id="interact-title" class="text-xs font-bold text-white">Old Town Bistro</div>
+        <div id="interact-sub" class="text-[11px] text-amber-300">Buy Food, Work Kitchen Shift, or Check Orders</div>
+      </div>
+    </button>
+  </div>
+
+  <!-- Toast Notification Feed -->
+  <div id="toast-container" class="fixed bottom-24 right-3 z-30 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <!-- Mobile / Touch On-Screen Controls -->
+  <div id="touch-controls" class="fixed bottom-3 left-3 right-3 z-20 flex items-end justify-between pointer-events-none md:hidden">
+    <!-- D-Pad -->
+    <div class="grid grid-cols-3 gap-1.5 w-36 h-36 pointer-events-auto">
+      <div></div>
+      <button data-key="KeyW" class="touch-btn glass-panel rounded-xl flex items-center justify-center text-white font-bold active:bg-amber-500/40">▲</button>
+      <div></div>
+      <button data-key="KeyA" class="touch-btn glass-panel rounded-xl flex items-center justify-center text-white font-bold active:bg-amber-500/40">◀</button>
+      <button data-key="KeyS" class="touch-btn glass-panel rounded-xl flex items-center justify-center text-white font-bold active:bg-amber-500/40">▼</button>
+      <button data-key="KeyD" class="touch-btn glass-panel rounded-xl flex items-center justify-center text-white font-bold active:bg-amber-500/40">▶</button>
+      <div></div>
+      <button data-key="ShiftLeft" class="touch-btn glass-panel rounded-xl flex items-center justify-center text-[10px] text-amber-300 font-bold active:bg-amber-500/40">RUN</button>
+      <div></div>
+    </div>
+    <!-- Action Buttons -->
+    <div class="flex flex-col gap-2 pointer-events-auto">
+      <button id="touch-interact" class="px-4 py-3 rounded-2xl bg-amber-500 text-slate-950 font-extrabold text-xs shadow-lg">INTERACT (E)</button>
+      <button data-key="Space" class="touch-btn px-4 py-3 rounded-2xl glass-panel text-white font-bold text-xs">JUMP / BRAKE</button>
+    </div>
+  </div>
+
+  <!-- Interactive Courier Tablet / Management Modal -->
+  <div id="tablet-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/70 backdrop-blur-sm p-3 sm:p-6">
+    <div class="glass-panel w-full max-w-4xl max-h-[90vh] rounded-3xl flex flex-col overflow-hidden border border-white/15">
+      <!-- Tablet Header -->
+      <div class="px-5 py-4 border-b border-white/10 flex flex-wrap items-center justify-between gap-2 bg-slate-900/60">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">📱</span>
+          <div>
+            <h2 class="font-extrabold text-base sm:text-lg text-white leading-tight">MetroLink Courier & Tycoon OS</h2>
+            <p id="tablet-subtitle" class="text-xs text-slate-400">Independent Courier • Level 1</p>
+          </div>
+        </div>
+        <button id="btn-close-tablet" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-rose-500/80 text-white text-xs font-bold transition cursor-pointer">
+          Close [ESC]
+        </button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="px-4 py-2.5 border-b border-white/10 flex gap-1.5 overflow-x-auto bg-slate-900/40">
+        <button data-tab="jobs" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 cursor-pointer whitespace-nowrap">📦 Delivery Board</button>
+        <button data-tab="careers" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap">👷 Side Careers</button>
+        <button data-tab="vehicles" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap">🏍 Vehicles & Garage</button>
+        <button data-tab="life" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap">🍔 Life, Shop & Bank</button>
+        <button data-tab="tycoon" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap">🏢 Logistics Company</button>
+        <button data-tab="system" class="tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap">💾 Save / World / Cheats</button>
+      </div>
+
+      <!-- Tab Content Area -->
+      <div id="tablet-body" class="p-5 overflow-y-auto flex-1 space-y-4 text-sm"></div>
+    </div>
+  </div>
+
+  <!-- Location Context Modal (When pressing E near a POI) -->
+  <div id="poi-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-slate-950/65 backdrop-blur-sm p-4">
+    <div class="glass-panel w-full max-w-lg rounded-3xl p-6 border border-amber-400/30">
+      <div class="flex items-start justify-between gap-3 mb-3">
+        <div>
+          <span id="poi-tag" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300">Location</span>
+          <h3 id="poi-name" class="text-xl font-extrabold text-white mt-1">Old Town Bistro</h3>
+          <p id="poi-desc" class="text-xs text-slate-300 mt-0.5">Warm meals, espresso, and local kitchen shifts.</p>
+        </div>
+        <button id="btn-close-poi" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 cursor-pointer">Close</button>
+      </div>
+      <div id="poi-actions" class="space-y-2.5 mt-4"></div>
+    </div>
+  </div>
+
   <script>
-    window.showError = function (text) {
-      var overlay = document.getElementById('overlay');
-      overlay.hidden = false;
-      overlay.className = 'error';
-      document.getElementById('message').textContent = text;
+  (function () {
+    "use strict";
+
+    // =========================================================================
+    // 1. GLOBAL STATE & GAME DATA
+    // =========================================================================
+    const SAVE_KEY = "open_world_delivery_tycoon_v1";
+
+    const defaultState = () => ({
+      started: false,
+      day: 1,
+      timeMinutes: 12 * 60, // 12:00 Noon
+      weather: "clear", // clear, overcast, rain, sunset
+      autoTime: true,
+      cash: 25,
+      bank: 0,
+      debt: 0,
+      reputation: 50,
+      policeHeat: 0,
+      xp: 0,
+      level: 1,
+      completedDeliveries: 0,
+      stolenCount: 0,
+      stats: {
+        health: 100,
+        hunger: 85,
+        thirst: 85,
+        energy: 90
+      },
+      hasApartment: false,
+      dailyRent: 35,
+      currentVehicle: "foot", // foot, bike, moto
+      vehicles: {
+        bike: { owned: false, condition: 100, speedLevel: 1 },
+        moto: { owned: false, condition: 100, fuel: 100, speedLevel: 1 }
+      },
+      activeMission: null,
+      availableJobs: [],
+      collectedBriefcases: [],
+      company: {
+        founded: false,
+        name: "Riverfront Express Logistics",
+        hqRented: false,
+        couriers: 0,
+        fleetVans: 0,
+        contracts: 0,
+        totalRevenue: 0,
+        rivalShare: 88
+      },
+      playerPos: { x: -42, y: 0, z: 68 },
+      playerRotY: Math.PI
+    });
+
+    let state = defaultState();
+
+    // =========================================================================
+    // 2. PROCEDURAL CANVAS TEXTURES (Architectural Detail)
+    // =========================================================================
+    function makeCanvasTex(w, h, drawFn, repeatX = 1, repeatY = 1) {
+      const c = document.createElement("canvas");
+      c.width = w; c.height = h;
+      const ctx = c.getContext("2d");
+      drawFn(ctx, w, h);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, repeatY);
+      tex.anisotropy = 4;
+      return tex;
+    }
+
+    const textures = {
+      concreteWindows: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#8c929ac";
+        ctx.fillStyle = "#8e949c";
+        ctx.fillRect(0, 0, w, h);
+        // Subtle panel lines
+        ctx.strokeStyle = "rgba(0,0,0,0.12)";
+        ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 32) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        // Small square windows
+        for (let y = 6; y < h; y += 32) {
+          for (let x = 8; x < w; x += 32) {
+            ctx.fillStyle = "#243242";
+            ctx.fillRect(x, y, 16, 18);
+            ctx.fillStyle = "rgba(175, 215, 245, 0.35)";
+            ctx.fillRect(x + 2, y + 2, 6, 6);
+          }
+        }
+      }, 2, 2),
+
+      parisianStone: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#efe5d1";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "rgba(130, 115, 95, 0.22)";
+        ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 64) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+          for (let x = 14; x < w; x += 48) {
+            // Tall French windows
+            ctx.fillStyle = "#263340";
+            ctx.fillRect(x, y + 10, 20, 40);
+            ctx.strokeStyle = "#f8f4ec";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y + 10, 20, 40);
+            // Black wrought-iron balcony railing
+            ctx.strokeStyle = "#181a1f";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x - 3, y + 34, 26, 16);
+            for (let bx = x; bx <= x + 20; bx += 5) {
+              ctx.beginPath(); ctx.moveTo(bx, y + 34); ctx.lineTo(bx, y + 50); ctx.stroke();
+            }
+          }
+        }
+      }, 2, 2),
+
+      mansardSlate: makeCanvasTex(128, 128, (ctx, w, h) => {
+        ctx.fillStyle = "#465362";
+        ctx.fillRect(0, 0, w, h);
+        ctx.strokeStyle = "rgba(20,25,32,0.35)";
+        for (let y = 0; y < h; y += 16) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        // Dormer windows
+        for (let x = 16; x < w; x += 48) {
+          ctx.fillStyle = "#d9cbb3";
+          ctx.fillRect(x, 42, 18, 34);
+          ctx.fillStyle = "#1f2937";
+          ctx.fillRect(x + 3, 46, 12, 26);
+        }
+      }, 3, 1),
+
+      brickRed: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#9b4536";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "rgba(60, 20, 15, 0.25)";
+        for (let y = 0; y < h; y += 16) {
+          const off = (y / 16) % 2 === 0 ? 0 : 16;
+          for (let x = off; x < w; x += 32) {
+            ctx.fillRect(x, y, 28, 12);
+          }
+        }
+        for (let y = 10; y < h; y += 64) {
+          for (let x = 16; x < w; x += 48) {
+            ctx.fillStyle = "#1e293b";
+            ctx.fillRect(x, y, 18, 28);
+            ctx.strokeStyle = "#f1f5f9";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, y, 18, 28);
+          }
+        }
+      }, 2, 2),
+
+      curtainGlass: makeCanvasTex(256, 256, (ctx, w, h) => {
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, "#1d6fa5");
+        grad.addColorStop(0.5, "#23899c");
+        grad.addColorStop(1, "#16527a");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        // Reflective sky streaks
+        ctx.fillStyle = "rgba(255, 255, 255, 0.16)";
+        ctx.fillRect(20, 0, 35, h);
+        ctx.fillRect(145, 0, 22, h);
+        // Thin white floor lines & mullions
+        ctx.strokeStyle = "rgba(240, 249, 255, 0.75)";
+        ctx.lineWidth = 2;
+        for (let y = 0; y < h; y += 24) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+        }
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.25)";
+        ctx.lineWidth = 1;
+        for (let x = 0; x < w; x += 32) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+        }
+      }, 2, 4),
+
+      roadAsphalt: makeCanvasTex(256, 256, (ctx, w, h) => {
+        ctx.fillStyle = "#2b3038";
+        ctx.fillRect(0, 0, w, h);
+        // Subtle grain
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = i % 2 === 0 ? "rgba(255,255,255,0.03)" : "rgba(0,0,0,0.06)";
+          ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
+        }
+      }, 1, 1)
     };
-    window.loadTimer = setTimeout(function () {
-      window.showError('The city could not load. Check your internet connection, and open the page through GitHub Pages or a local server, not by double-clicking the file.');
-    }, 15000);
+
+    // =========================================================================
+    // 3. THREE.JS SCENE, CAMERA, LIGHTING & ARCHITECTURAL WORLD BUILDER
+    // =========================================================================
+    const canvas = document.getElementById("game-canvas");
+
+    // Helper: Safely initialize Three.js WebGLRenderer with progressive fallbacks
+    // so sandboxed browsers / headless environments never crash on context creation.
+    function createSafeRenderer(targetCanvas) {
+      const configs = [
+        { canvas: targetCanvas, antialias: true, powerPreference: "high-performance" },
+        { canvas: targetCanvas, antialias: false, powerPreference: "default" },
+        { canvas: targetCanvas, antialias: false, failIfMajorPerformanceCaveat: false, preserveDrawingBuffer: true }
+      ];
+
+      for (const cfg of configs) {
+        try {
+          // Test if a WebGL context can be obtained before instantiating THREE.WebGLRenderer
+          const gl =
+            targetCanvas.getContext("webgl2", cfg) ||
+            targetCanvas.getContext("webgl", cfg) ||
+            targetCanvas.getContext("experimental-webgl", cfg);
+          if (gl) {
+            const r = new THREE.WebGLRenderer({ ...cfg, context: gl });
+            r.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+            r.setSize(window.innerWidth, window.innerHeight);
+            r.shadowMap.enabled = true;
+            r.shadowMap.type = THREE.PCFSoftShadowMap;
+            return { renderer: r, isWebGL: true };
+          }
+        } catch (err) {
+          // Try next lighter WebGL configuration
+        }
+      }
+
+      // Graceful 2D Canvas Fallback Renderer if hardware/software WebGL is disabled
+      const ctx2d = targetCanvas.getContext("2d");
+      const fallbackRenderer = {
+        isFallback2D: true,
+        shadowMap: { enabled: false },
+        setPixelRatio() {},
+        setSize(w, h) {
+          targetCanvas.width = w;
+          targetCanvas.height = h;
+        },
+        render() {
+          if (!ctx2d) return;
+          const w = targetCanvas.width;
+          const h = targetCanvas.height;
+          ctx2d.fillStyle = state.weather === "night" ? "#0f172a" : "#334155";
+          ctx2d.fillRect(0, 0, w, h);
+
+          const scale = 2.6;
+          const cx = w * 0.5;
+          const cy = h * 0.5;
+          const px = playerGroup.position.x;
+          const pz = playerGroup.position.z;
+          const toScreen = (wx, wz) => ({
+            x: cx + (wx - px) * scale,
+            y: cy + (wz - pz) * scale
+          });
+
+          // Draw River
+          ctx2d.strokeStyle = "#0284c7";
+          ctx2d.lineWidth = RIVER_HALF_WIDTH * 2 * scale;
+          ctx2d.beginPath();
+          for (let wz = -240; wz <= 240; wz += 12) {
+            const pt = toScreen(getRiverCenterX(wz), wz);
+            if (wz === -240) ctx2d.moveTo(pt.x, pt.y);
+            else ctx2d.lineTo(pt.x, pt.y);
+          }
+          ctx2d.stroke();
+
+          // Draw Bridges
+          [80, -10].forEach((bz) => {
+            const bPt = toScreen(getRiverCenterX(bz), bz);
+            ctx2d.fillStyle = "#64748b";
+            ctx2d.fillRect(bPt.x - 44 * scale, bPt.y - 6 * scale, 88 * scale, 12 * scale);
+          });
+
+          // Draw City Blocks / Colliders
+          colliders.forEach((c) => {
+            const topLeft = toScreen(c.minX, c.minZ);
+            const bw = (c.maxX - c.minX) * scale;
+            const bh = (c.maxZ - c.minZ) * scale;
+            ctx2d.fillStyle = c.minX < 0 ? (c.minZ > 85 ? "#d97706" : "#cbd5e1") : (c.minZ < -110 ? "#0ea5e9" : "#9a3412");
+            ctx2d.fillRect(topLeft.x, topLeft.y, bw, bh);
+            ctx2d.strokeStyle = "rgba(15,23,42,0.45)";
+            ctx2d.strokeRect(topLeft.x, topLeft.y, bw, bh);
+          });
+
+          // Draw POIs
+          pois.forEach((p) => {
+            const pt = toScreen(p.x, p.z);
+            ctx2d.fillStyle = "#10b981";
+            ctx2d.beginPath();
+            ctx2d.arc(pt.x, pt.y, 7, 0, Math.PI * 2);
+            ctx2d.fill();
+            ctx2d.fillStyle = "#f8fafc";
+            ctx2d.font = "bold 11px Inter, sans-serif";
+            ctx2d.fillText(p.name, pt.x + 10, pt.y + 4);
+          });
+
+          // Draw Active Delivery Beacon
+          if (state.activeMission) {
+            const target = state.activeMission.pickedUp ? state.activeMission.dropoff : state.activeMission.pickup;
+            const pt = toScreen(target.x, target.z);
+            ctx2d.fillStyle = state.activeMission.pickedUp ? "#facc15" : "#22d3ee";
+            ctx2d.beginPath();
+            ctx2d.arc(pt.x, pt.y, 10, 0, Math.PI * 2);
+            ctx2d.fill();
+          }
+
+          // Draw Player Marker
+          ctx2d.save();
+          ctx2d.translate(cx, cy);
+          ctx2d.rotate(-playerGroup.rotation.y);
+          ctx2d.fillStyle = "#f59e0b";
+          ctx2d.beginPath();
+          ctx2d.moveTo(0, -12);
+          ctx2d.lineTo(9, 10);
+          ctx2d.lineTo(-9, 10);
+          ctx2d.closePath();
+          ctx2d.fill();
+          ctx2d.restore();
+        }
+      };
+      fallbackRenderer.setSize(window.innerWidth, window.innerHeight);
+      return { renderer: fallbackRenderer, isWebGL: false };
+    }
+
+    const { renderer, isWebGL } = createSafeRenderer(canvas);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.FogExp2(0x9bd4f2, 0.00145);
+
+    const camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.5, 950);
+
+    // Lighting (Midday Sun + Hemisphere)
+    const hemiLight = new THREE.HemisphereLight(0xdff3ff, 0x4b5563, 0.72);
+    hemiLight.position.set(0, 200, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    sunLight.position.set(140, 240, 120);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.width = 2048;
+    sunLight.shadow.mapSize.height = 2048;
+    sunLight.shadow.camera.near = 20;
+    sunLight.shadow.camera.far = 650;
+    const d = 230;
+    sunLight.shadow.camera.left = -d;
+    sunLight.shadow.camera.right = d;
+    sunLight.shadow.camera.top = d;
+    sunLight.shadow.camera.bottom = -d;
+    scene.add(sunLight);
+
+    // World Data Structures
+    const colliders = []; // { minX, maxX, minZ, maxZ }
+    const pois = []; // Interactive Locations
+    const deliveryNodes = []; // Pickup & Dropoff locations
+    const dynamicCars = [];
+    const pedestrians = [];
+    const boats = [];
+    const briefcaseMeshes = [];
+    let railwayTrain = null;
+
+    // River Geometry Helper: River runs north-south (Z from -280 to +280) with a graceful curve
+    function getRiverCenterX(z) {
+      return Math.sin(z * 0.011) * 26;
+    }
+    const RIVER_HALF_WIDTH = 22;
+
+    // Build Ground, Curving River, Embankment Walls, and Park Strip
+    function buildTerrainAndRiver() {
+      // Base city ground
+      const groundGeo = new THREE.PlaneGeometry(760, 760);
+      const groundMat = new THREE.MeshStandardMaterial({ color: 0x5f666d, roughness: 0.9 });
+      const ground = new THREE.Mesh(groundGeo, groundMat);
+      ground.rotation.x = -Math.PI / 2;
+      ground.receiveShadow = true;
+      scene.add(ground);
+
+      // Build curving river ribbon + stone embankment walls
+      const riverPoints = [];
+      const leftBankPoints = [];
+      const rightBankPoints = [];
+      for (let z = -340; z <= 340; z += 10) {
+        const cx = getRiverCenterX(z);
+        riverPoints.push({ x: cx, z });
+        leftBankPoints.push(new THREE.Vector3(cx - RIVER_HALF_WIDTH, 0.5, z));
+        rightBankPoints.push(new THREE.Vector3(cx + RIVER_HALF_WIDTH, 0.5, z));
+      }
+
+      // Water mesh strip
+      const waterPositions = [];
+      const waterIndices = [];
+      for (let i = 0; i < riverPoints.length; i++) {
+        const p = riverPoints[i];
+        waterPositions.push(p.x - RIVER_HALF_WIDTH, 0.12, p.z);
+        waterPositions.push(p.x + RIVER_HALF_WIDTH, 0.12, p.z);
+        if (i < riverPoints.length - 1) {
+          const row = i * 2;
+          waterIndices.push(row, row + 1, row + 2);
+          waterIndices.push(row + 1, row + 3, row + 2);
+        }
+      }
+      const waterGeo = new THREE.BufferGeometry();
+      waterGeo.setAttribute("position", new THREE.Float32BufferAttribute(waterPositions, 3));
+      waterGeo.setIndex(waterIndices);
+      waterGeo.computeVertexNormals();
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x1d7ca6,
+        roughness: 0.18,
+        metalness: 0.45
+      });
+      const waterMesh = new THREE.Mesh(waterGeo, waterMat);
+      waterMesh.receiveShadow = true;
+      scene.add(waterMesh);
+
+      // Low Stone Embankment Walls along both banks
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0xb8b2a6, roughness: 0.85 });
+      for (let i = 0; i < riverPoints.length - 1; i++) {
+        const p1 = riverPoints[i];
+        const p2 = riverPoints[i + 1];
+        const midZ = (p1.z + p2.z) * 0.5;
+        const midX = (p1.x + p2.x) * 0.5;
+        const angle = Math.atan2(p2.x - p1.x, p2.z - p1.z);
+        const segLen = Math.hypot(p2.x - p1.x, p2.z - p1.z) + 0.4;
+
+        [-1, 1].forEach((side) => {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.3, segLen), wallMat);
+          wall.position.set(midX + side * (RIVER_HALF_WIDTH + 0.5), 0.65, midZ);
+          wall.rotation.y = angle;
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          scene.add(wall);
+        });
+      }
+
+      // Lush Park Strip on Left Bank (mid-section z from -40 to +55)
+      const parkMat = new THREE.MeshStandardMaterial({ color: 0x4d9e45, roughness: 0.9 });
+      for (let z = -42; z <= 52; z += 12) {
+        const rx = getRiverCenterX(z);
+        const parkStrip = new THREE.Mesh(new THREE.BoxGeometry(24, 0.25, 12.5), parkMat);
+        parkStrip.position.set(rx - RIVER_HALF_WIDTH - 13, 0.12, z);
+        parkStrip.receiveShadow = true;
+        scene.add(parkStrip);
+      }
+
+      // Round Green Trees along both banks & in the Park
+      const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.9 });
+      const foliageMats = [
+        new THREE.MeshStandardMaterial({ color: 0x3b8c36, roughness: 0.8 }),
+        new THREE.MeshStandardMaterial({ color: 0x4ca644, roughness: 0.8 }),
+        new THREE.MeshStandardMaterial({ color: 0x2f752b, roughness: 0.8 })
+      ];
+      function spawnTree(x, z, scale = 1) {
+        const g = new THREE.Group();
+        const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * scale, 0.45 * scale, 2.6 * scale, 7), trunkMat);
+        trunk.position.y = 1.3 * scale;
+        trunk.castShadow = true;
+        g.add(trunk);
+
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(2.3 * scale, 1),
+          foliageMats[Math.floor(Math.abs(x + z)) % foliageMats.length]
+        );
+        crown.position.y = 3.6 * scale;
+        crown.castShadow = true;
+        g.add(crown);
+
+        g.position.set(x, 0, z);
+        scene.add(g);
+      }
+
+      for (let z = -220; z <= 220; z += 16) {
+        // Skip bridge crossings
+        if (Math.abs(z - 80) < 12 || Math.abs(z + 10) < 12 || Math.abs(z + 95) < 12) continue;
+        const rx = getRiverCenterX(z);
+        spawnTree(rx - RIVER_HALF_WIDTH - 3.5, z, 0.95);
+        spawnTree(rx + RIVER_HALF_WIDTH + 3.5, z, 0.95);
+        if (z > -40 && z < 50) {
+          spawnTree(rx - RIVER_HALF_WIDTH - 12, z + 4, 1.15);
+          spawnTree(rx - RIVER_HALF_WIDTH - 19, z - 3, 1.0);
+        }
+      }
+
+      // Thin Clouds in Blue Sky
+      const cloudMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.72 });
+      for (let i = 0; i < 22; i++) {
+        const cloud = new THREE.Group();
+        for (let p = 0; p < 3; p++) {
+          const puff = new THREE.Mesh(new THREE.BoxGeometry(24 + p * 8, 2.2, 11 + p * 3), cloudMat);
+          puff.position.set(p * 10 - 10, (p % 2) * 1.2, (p - 1) * 4);
+          cloud.add(puff);
+        }
+        cloud.position.set(-260 + (i * 53) % 520, 115 + (i % 4) * 12, -260 + ((i * 97) % 520));
+        scene.add(cloud);
+      }
+    }
+
+    // Build Street Grid, Sidewalks, Crosswalks, Lamps, Road Bridges, and Brick Railway Viaduct
+    function buildStreetsAndBridges() {
+      const roadMat = new THREE.MeshStandardMaterial({ map: textures.roadAsphalt, roughness: 0.85 });
+      const stripeMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+      const sidewalkMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.8 });
+
+      // East-West Avenues on both banks
+      const zAvenues = [-180, -135, -90, -45, 0, 45, 90, 135, 180];
+      // North-South Streets (Left bank: -185, -135, -85; Right bank: +85, +135, +185)
+      const xStreetsLeft = [-185, -135, -85];
+      const xStreetsRight = [85, 135, 185];
+
+      // Draw Left Bank Streets
+      zAvenues.forEach((z) => {
+        const rx = getRiverCenterX(z);
+        const leftEnd = rx - RIVER_HALF_WIDTH - 26;
+        const wL = Math.abs(leftEnd - (-215));
+        if (wL > 10) {
+          const roadL = new THREE.Mesh(new THREE.PlaneGeometry(wL, 10), roadMat);
+          roadL.rotation.x = -Math.PI / 2;
+          roadL.position.set((-215 + leftEnd) * 0.5, 0.06, z);
+          roadL.receiveShadow = true;
+          scene.add(roadL);
+        }
+        const rightStart = rx + RIVER_HALF_WIDTH + 6;
+        const wR = Math.abs(215 - rightStart);
+        if (wR > 10) {
+          const roadR = new THREE.Mesh(new THREE.PlaneGeometry(wR, 10), roadMat);
+          roadR.rotation.x = -Math.PI / 2;
+          roadR.position.set((215 + rightStart) * 0.5, 0.06, z);
+          roadR.receiveShadow = true;
+          scene.add(roadR);
+        }
+      });
+
+      [...xStreetsLeft, ...xStreetsRight].forEach((x) => {
+        const roadNS = new THREE.Mesh(new THREE.PlaneGeometry(10, 410), roadMat);
+        roadNS.rotation.x = -Math.PI / 2;
+        roadNS.position.set(x, 0.065, 0);
+        roadNS.receiveShadow = true;
+        scene.add(roadNS);
+
+        // Crosswalks at intersections
+        zAvenues.forEach((z) => {
+          for (let s = -3; s <= 3; s += 2) {
+            const cw = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 3.2), stripeMat);
+            cw.rotation.x = -Math.PI / 2;
+            cw.position.set(x + s, 0.08, z + 6.5);
+            scene.add(cw);
+          }
+        });
+      });
+
+      // Street Lamps
+      const poleMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.6, roughness: 0.4 });
+      const bulbMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      [-135, -85, 85, 135].forEach((x) => {
+        for (let z = -160; z <= 160; z += 45) {
+          const lamp = new THREE.Group();
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 5.2, 6), poleMat);
+          pole.position.y = 2.6;
+          lamp.add(pole);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.12, 0.12), poleMat);
+          arm.position.set(0.6, 5.1, 0);
+          lamp.add(arm);
+          const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), bulbMat);
+          bulb.position.set(1.2, 5.0, 0);
+          lamp.add(bulb);
+          lamp.position.set(x + 5.6, 0, z + 7);
+          scene.add(lamp);
+        }
+      });
+
+      // TWO LOW ROAD BRIDGES OVER THE RIVER (at z = +80 and z = -10)
+      [80, -10].forEach((bz) => {
+        const cx = getRiverCenterX(bz);
+        const span = 88;
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(span, 1.4, 12), roadMat);
+        deck.position.set(cx, 1.4, bz);
+        deck.castShadow = true;
+        deck.receiveShadow = true;
+        scene.add(deck);
+
+        // Sidewalks & rails on bridge
+        [-5.2, 5.2].forEach((oz) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(span, 1.1, 0.8), sidewalkMat);
+          rail.position.set(cx, 2.4, bz + oz);
+          scene.add(rail);
+        });
+
+        // Approach ramps so vehicles & player smoothly drive onto the low bridge
+        [-1, 1].forEach((dir) => {
+          const ramp = new THREE.Mesh(new THREE.BoxGeometry(14, 1.4, 12), roadMat);
+          ramp.position.set(cx + dir * (span * 0.5 + 5.5), 0.65, bz);
+          ramp.rotation.z = -dir * 0.11;
+          ramp.receiveShadow = true;
+          scene.add(ramp);
+        });
+      });
+
+      // RED-BRICK ARCHED RAILWAY VIADUCT (ARCADE) AT z = -95 WITH RED TRAIN
+      const railZ = -95;
+      const railCx = getRiverCenterX(railZ);
+      const viaductBrickMat = new THREE.MeshStandardMaterial({ color: 0x9c3d2d, roughness: 0.82 });
+      const archTrimMat = new THREE.MeshStandardMaterial({ color: 0xe7dec8, roughness: 0.75 });
+      const viaductGroup = new THREE.Group();
+
+      // Top railway deck spanning across river & approaches
+      const deckLen = 220;
+      const topDeck = new THREE.Mesh(new THREE.BoxGeometry(deckLen, 2.4, 8.5), viaductBrickMat);
+      topDeck.position.set(railCx, 13.5, railZ);
+      topDeck.castShadow = true;
+      viaductGroup.add(topDeck);
+
+      const cornice = new THREE.Mesh(new THREE.BoxGeometry(deckLen + 1, 0.7, 9.2), archTrimMat);
+      cornice.position.set(railCx, 14.8, railZ);
+      viaductGroup.add(cornice);
+
+      // Row of thick piers & open round arches standing in the water & banks
+      const numArches = 11;
+      const archSpacing = deckLen / numArches;
+      for (let i = 0; i <= numArches; i++) {
+        const px = railCx - deckLen * 0.5 + i * archSpacing;
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(3.4, 13.5, 8.4), viaductBrickMat);
+        pier.position.set(px, 6.75, railZ);
+        pier.castShadow = true;
+        viaductGroup.add(pier);
+
+        if (i < numArches) {
+          const archX = px + archSpacing * 0.5;
+          // Pale stone arch ring
+          const ringGeo = new THREE.TorusGeometry(archSpacing * 0.41, 0.55, 8, 20, Math.PI);
+          const ringFront = new THREE.Mesh(ringGeo, archTrimMat);
+          ringFront.position.set(archX, 7.2, railZ + 4.25);
+          viaductGroup.add(ringFront);
+
+          const ringBack = ringFront.clone();
+          ringBack.position.z = railZ - 4.25;
+          viaductGroup.add(ringBack);
+
+          // Spandrel wall above arch
+          const spandrel = new THREE.Mesh(new THREE.BoxGeometry(archSpacing - 3.2, 4.8, 8.2), viaductBrickMat);
+          spandrel.position.set(archX, 11.2, railZ);
+          viaductGroup.add(spandrel);
+        }
+      }
+      scene.add(viaductGroup);
+
+      // Red Train on top of the Arcade Viaduct
+      railwayTrain = new THREE.Group();
+      const trainRedMat = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.3 });
+      const trainWinMat = new THREE.MeshBasicMaterial({ color: 0xfef9c3 });
+      for (let c = 0; c < 4; c++) {
+        const car = new THREE.Mesh(new THREE.BoxGeometry(14, 3.2, 3.4), trainRedMat);
+        car.position.set(c * 15.5, 16.8, railZ);
+        car.castShadow = true;
+        railwayTrain.add(car);
+
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(14.1, 0.4, 3.5), archTrimMat);
+        stripe.position.set(c * 15.5, 16.2, railZ);
+        railwayTrain.add(stripe);
+
+        const win = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.0, 3.52), trainWinMat);
+        win.position.set(c * 15.5, 17.3, railZ);
+        railwayTrain.add(win);
+      }
+      scene.add(railwayTrain);
+    }
+
+    // Helper: Register building collider safely (leaving wide roads clear)
+    function addBuildingCollider(cx, cz, w, d) {
+      colliders.push({
+        minX: cx - w * 0.5 - 0.5,
+        maxX: cx + w * 0.5 + 0.5,
+        minZ: cz - d * 0.5 - 0.5,
+        maxZ: cz + d * 0.5 + 0.5
+      });
+    }
+
+    // =========================================================================
+    // 4. DISTINCT ARCHITECTURAL DISTRICTS
+    // =========================================================================
+    function buildArchitecturalCity() {
+      // -----------------------------------------------------------------------
+      // A. OLD TOWN (Near Left Bank: z from +95 to +175, x from -175 to -60)
+      // Narrow 3-5 floor colorful houses with steep red or slate-blue Gable Roofs,
+      // dormers, and chimneys.
+      // -----------------------------------------------------------------------
+      const oldTownColors = [0xd9534f, 0xf0ad4e, 0x5cb85c, 0xe67e22, 0xf8f9fa];
+      const gableRoofMats = [
+        new THREE.MeshStandardMaterial({ color: 0xa93226, roughness: 0.78 }), // Red tile
+        new THREE.MeshStandardMaterial({ color: 0x3b4d61, roughness: 0.78 })  // Slate blue
+      ];
+      const chimneyMat = new THREE.MeshStandardMaterial({ color: 0x7f3a2e, roughness: 0.9 });
+
+      function createGableHouse(x, z, w, d, h, wallColor, roofMat) {
+        const g = new THREE.Group();
+        const wallMat = new THREE.MeshStandardMaterial({ color: wallColor, roughness: 0.75 });
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wallMat);
+        body.position.y = h * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        // Triangular Gable Roof (Prism via extruded triangle)
+        const roofH = 3.8;
+        const shape = new THREE.Shape();
+        shape.moveTo(-w * 0.52, 0);
+        shape.lineTo(w * 0.52, 0);
+        shape.lineTo(0, roofH);
+        shape.closePath();
+
+        const extrudeGeo = new THREE.ExtrudeGeometry(shape, { depth: d * 1.02, bevelEnabled: false });
+        extrudeGeo.translate(0, 0, -d * 0.51);
+        const roof = new THREE.Mesh(extrudeGeo, roofMat);
+        roof.position.y = h;
+        roof.castShadow = true;
+        g.add(roof);
+
+        // Small Dormer & Chimney
+        const dormer = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.5, 1.6), wallMat);
+        dormer.position.set(w * 0.22, h + 1.5, d * 0.35);
+        g.add(dormer);
+
+        const chimney = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.4, 0.9), chimneyMat);
+        chimney.position.set(-w * 0.28, h + roofH * 0.85, -d * 0.2);
+        g.add(chimney);
+
+        // Windows
+        const winMat = new THREE.MeshBasicMaterial({ color: 0x263238 });
+        const floors = Math.floor(h / 3.2);
+        for (let f = 0; f < floors; f++) {
+          const wy = 2.0 + f * 3.1;
+          const win = new THREE.Mesh(new THREE.BoxGeometry(w * 0.55, 1.3, d + 0.15), winMat);
+          win.position.y = wy;
+          g.add(win);
+        }
+
+        g.position.set(x, 0, z);
+        scene.add(g);
+        addBuildingCollider(x, z, w, d);
+      }
+
+      const oldTownBlocks = [
+        { bx: -110, bz: 112 },
+        { bx: -160, bz: 112 },
+        { bx: -110, bz: 158 },
+        { bx: -160, bz: 158 }
+      ];
+      oldTownBlocks.forEach((blk, bIdx) => {
+        for (let i = 0; i < 5; i++) {
+          const hx = blk.bx - 14 + i * 7.0;
+          const h = 10 + ((bIdx + i) % 3) * 3.2; // 3-5 floors
+          const col = oldTownColors[(bIdx * 2 + i) % oldTownColors.length];
+          const rMat = gableRoofMats[(bIdx + i) % 2];
+          createGableHouse(hx, blk.bz, 6.6, 26, h, col, rMat);
+        }
+      });
+
+      // -----------------------------------------------------------------------
+      // B. GOTHIC CATHEDRAL (Left Bank Waterfront between Old Town & Park: x=-68, z=+64)
+      // Pale weathered stone, twin square towers, tall green copper spires,
+      // pointed lancet windows, rose stained-glass window, flying buttresses.
+      // -----------------------------------------------------------------------
+      function buildGothicCathedral(cx, cz) {
+        const g = new THREE.Group();
+        const stoneMat = new THREE.MeshStandardMaterial({ color: 0xd8d0c1, roughness: 0.85 });
+        const copperMat = new THREE.MeshStandardMaterial({ color: 0x3b8c75, roughness: 0.45, metalness: 0.35 });
+        const darkGlassMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+
+        // Main Nave
+        const nave = new THREE.Mesh(new THREE.BoxGeometry(18, 24, 38), stoneMat);
+        nave.position.y = 12;
+        nave.castShadow = true;
+        nave.receiveShadow = true;
+        g.add(nave);
+
+        // Pitched Nave Roof
+        const naveRoof = new THREE.Mesh(new THREE.ConeGeometry(13.5, 9, 4), copperMat);
+        naveRoof.rotation.y = Math.PI / 4;
+        naveRoof.scale.set(1, 1, 2.1);
+        naveRoof.position.y = 28.5;
+        g.add(naveRoof);
+
+        // Twin Front Square Towers + Tall Green Copper Spires (facing East toward river)
+        [-6.2, 6.2].forEach((tz) => {
+          const tower = new THREE.Mesh(new THREE.BoxGeometry(6.5, 36, 6.5), stoneMat);
+          tower.position.set(16, 18, tz);
+          tower.castShadow = true;
+          g.add(tower);
+
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(4.4, 22, 4), copperMat);
+          spire.rotation.y = Math.PI / 4;
+          spire.position.set(16, 47, tz);
+          spire.castShadow = true;
+          g.add(spire);
+        });
+
+        // Round Stained-Glass Rose Window over main doors
+        const roseOuter = new THREE.Mesh(new THREE.CylinderGeometry(3.4, 3.4, 0.8, 16), stoneMat);
+        roseOuter.rotation.z = Math.PI / 2;
+        roseOuter.position.set(19.2, 16, 0);
+        g.add(roseOuter);
+
+        const roseGlass = new THREE.Mesh(
+          new THREE.CylinderGeometry(2.8, 2.8, 0.9, 16),
+          new THREE.MeshBasicMaterial({ color: 0x6366f1 })
+        );
+        roseGlass.rotation.z = Math.PI / 2;
+        roseGlass.position.set(19.25, 16, 0);
+        g.add(roseGlass);
+
+        // Row of Flying Buttresses & Pointed Lancet Windows along both sides
+        for (let bx = -14; bx <= 10; bx += 6) {
+          [-1, 1].forEach((side) => {
+            const pier = new THREE.Mesh(new THREE.BoxGeometry(2.0, 17, 2.5), stoneMat);
+            pier.position.set(bx, 8.5, side * 12.2);
+            g.add(pier);
+
+            const flyer = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 5.2), stoneMat);
+            flyer.position.set(bx, 16.5, side * 10.2);
+            flyer.rotation.x = side * 0.45;
+            g.add(flyer);
+
+            const lancet = new THREE.Mesh(new THREE.BoxGeometry(1.6, 11, 0.4), darkGlassMat);
+            lancet.position.set(bx + 3, 12, side * 9.05);
+            g.add(lancet);
+          });
+        }
+
+        g.position.set(cx, 0, cz);
+        scene.add(g);
+        addBuildingCollider(cx, cz, 38, 24);
+      }
+      buildGothicCathedral(-68, 66);
+
+      // -----------------------------------------------------------------------
+      // C. PARISIAN BOULEVARD (Mid Left Bank by Park: z from -75 to +35)
+      // Pale cream stone walls, tall windows, iron balconies, steep blue-gray
+      // slate Mansard Roofs with dormer windows and tall chimneys.
+      // -----------------------------------------------------------------------
+      function createMansardBlock(cx, cz, w, d, h) {
+        const g = new THREE.Group();
+        const stoneMat = new THREE.MeshStandardMaterial({ map: textures.parisianStone, roughness: 0.72 });
+        const slateMat = new THREE.MeshStandardMaterial({ map: textures.mansardSlate, roughness: 0.65 });
+        const flatTopMat = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.8 });
+        const chimneyMat = new THREE.MeshStandardMaterial({ color: 0xd6cbb8, roughness: 0.8 });
+
+        const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), stoneMat);
+        body.position.y = h * 0.5;
+        body.castShadow = true;
+        body.receiveShadow = true;
+        g.add(body);
+
+        // Steep Mansard lower roof (frustum / truncated pyramid)
+        const mansardH = 4.6;
+        const mansardGeo = new THREE.CylinderGeometry(
+          Math.min(w, d) * 0.58,
+          Math.min(w, d) * 0.71,
+          mansardH,
+          4
+        );
+        mansardGeo.rotateY(Math.PI / 4);
+        const mansard = new THREE.Mesh(mansardGeo, slateMat);
+        mansard.scale.set(w / Math.min(w, d), 1, d / Math.min(w, d));
+        mansard.position.y = h + mansardH * 0.5;
+        mansard.castShadow = true;
+        g.add(mansard);
+
+        // Flat top cap & tall Parisian chimneys
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(w * 0.82, 0.4, d * 0.82), flatTopMat);
+        cap.position.y = h + mansardH + 0.1;
+        g.add(cap);
+
+        [-w * 0.3, w * 0.3].forEach((ox) => {
+          const ch = new THREE.Mesh(new THREE.BoxGeometry(1.4, 3.4, 1.4), chimneyMat);
+          ch.position.set(ox, h + mansardH + 1.5, 0);
+          g.add(ch);
+        });
+
+        g.position.set(cx, 0, cz);
+        scene.add(g);
+        addBuildingCollider(cx, cz, w, d);
+      }
+
+      const parisianCoords = [
+        { x: -110, z: 22 }, { x: -160, z: 22 },
+        { x: -110, z: -22 }, { x: -160, z: -22 },
+        { x: -110, z: -68 }, { x: -160, z: -68 }
+      ];
+      parisianCoords.forEach((p) => createMansardBlock(p.x, p.z, 34, 28, 17));
+
+      // -----------------------------------------------------------------------
+      // D. HISTORIC DOWNTOWN (Far Left Bank: z from -120 to -195)
+      // Stepped-Massing towers up to 5x taller, cream & red-brown brick,
+      // setting back every few floors, topped with gold or green copper roof & spire.
+      // -----------------------------------------------------------------------
+      function createSteppedTower(cx, cz, baseW, baseD, totalH, isRedBrick, isGoldTop) {
+        const g = new THREE.Group();
+        const mat = new THREE.MeshStandardMaterial({
+          color: isRedBrick ? 0xa34838 : 0xe6d7be,
+          map: textures.concreteWindows,
+          roughness: 0.72
+        });
+        const crownMat = new THREE.MeshStandardMaterial({
+          color: isGoldTop ? 0xeab308 : 0x2e8b6e,
+          metalness: 0.55,
+          roughness: 0.3
+        });
+
+        const tiers = 4;
+        let curY = 0;
+        for (let t = 0; t < tiers; t++) {
+          const factor = 1 - t * 0.19;
+          const th = (totalH / tiers) * (t === 0 ? 1.25 : 0.92);
+          const tierMesh = new THREE.Mesh(
+            new THREE.BoxGeometry(baseW * factor, th, baseD * factor),
+            mat
+          );
+          tierMesh.position.y = curY + th * 0.5;
+          tierMesh.castShadow = true;
+          tierMesh.receiveShadow = true;
+          g.add(tierMesh);
+          curY += th;
+        }
+
+        // Gold or green copper crown + thin spire
+        const capW = baseW * 0.36;
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(capW * 0.85, 9, 4), crownMat);
+        crown.rotation.y = Math.PI / 4;
+        crown.position.y = curY + 4.5;
+        g.add(crown);
+
+        const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.45, 14, 6), crownMat);
+        spire.position.y = curY + 14;
+        g.add(spire);
+
+        g.position.set(cx, 0, cz);
+        scene.add(g);
+        addBuildingCollider(cx, cz, baseW, baseD);
+      }
+
+      createSteppedTower(-65, -135, 28, 28, 72, false, false);
+      createSteppedTower(-110, -135, 32, 30, 96, true, true);
+      createSteppedTower(-160, -135, 30, 28, 84, false, true);
+      createSteppedTower(-110, -182, 34, 32, 112, false, false);
+      createSteppedTower(-160, -182, 30, 30, 88, true, false);
+
+      // -----------------------------------------------------------------------
+      // E. COURTYARD & GREEN ROOF RESIDENTIAL BLOCKS (Right Bank Low Blocks: z from -65 to +175)
+      // Red, brown, and yellow brick ring of apartments around interior garden
+      // with grass, trees, brick paths, round pond; white balconies; Green Roofs
+      // with grass, shrubs, small trees, pink/yellow flowers & stone parapet.
+      // -----------------------------------------------------------------------
+      const courtyardBrickColors = [0xa64438, 0x7c5338, 0xd4a33b];
+      const whiteBalconyMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+      const parapetMat = new THREE.MeshStandardMaterial({ color: 0xd6d3cd, roughness: 0.85 });
+      const roofGrassMat = new THREE.MeshStandardMaterial({ color: 0x56a348, roughness: 0.9 });
+      const pondMat = new THREE.MeshStandardMaterial({ color: 0x2596be, roughness: 0.2, metalness: 0.3 });
+      const flowerPinkMat = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+      const flowerYellowMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const shrubMat = new THREE.MeshStandardMaterial({ color: 0x2d7a31, roughness: 0.85 });
+
+      function createCourtyardGreenRoofBlock(cx, cz, idx) {
+        const g = new THREE.Group();
+        const outerW = 36;
+        const outerD = 32;
+        const wingThick = 8.5;
+        const baseH = 15;
+        const brickMat = new THREE.MeshStandardMaterial({
+          color: courtyardBrickColors[idx % courtyardBrickColors.length],
+          map: textures.brickRed,
+          roughness: 0.78
+        });
+
+        // 4 Perimeter Wings forming an open courtyard ring (varying corner heights)
+        const wings = [
+          { x: 0, z: -outerD * 0.5 + wingThick * 0.5, w: outerW, d: wingThick, h: baseH + (idx % 2) * 3.5 },
+          { x: 0, z: outerD * 0.5 - wingThick * 0.5, w: outerW, d: wingThick, h: baseH },
+          { x: -outerW * 0.5 + wingThick * 0.5, z: 0, w: wingThick, d: outerD - wingThick * 2, h: baseH + ((idx + 1) % 2) * 3.5 },
+          { x: outerW * 0.5 - wingThick * 0.5, z: 0, w: wingThick, d: outerD - wingThick * 2, h: baseH }
+        ];
+
+        wings.forEach((wg, wIdx) => {
+          const wall = new THREE.Mesh(new THREE.BoxGeometry(wg.w, wg.h, wg.d), brickMat);
+          wall.position.set(wg.x, wg.h * 0.5, wg.z);
+          wall.castShadow = true;
+          wall.receiveShadow = true;
+          g.add(wall);
+
+          // White Balconies
+          for (let f = 1; f <= 3; f++) {
+            const balc = new THREE.Mesh(new THREE.BoxGeometry(wg.w * 0.72, 0.35, wg.d + 1.4), whiteBalconyMat);
+            balc.position.set(wg.x, f * 3.6, wg.z);
+            g.add(balc);
+          }
+
+          // GREEN ROOF with narrow stone parapet edge, grass, shrubs, small trees, pink/yellow flowers
+          const parapet = new THREE.Mesh(new THREE.BoxGeometry(wg.w + 0.3, 0.8, wg.d + 0.3), parapetMat);
+          parapet.position.set(wg.x, wg.h + 0.4, wg.z);
+          g.add(parapet);
+
+          const turf = new THREE.Mesh(new THREE.BoxGeometry(wg.w - 0.8, 0.35, wg.d - 0.8), roofGrassMat);
+          turf.position.set(wg.x, wg.h + 0.65, wg.z);
+          g.add(turf);
+
+          // Varied roof plantings so no two roofs look the same
+          const seed = idx * 7 + wIdx * 3;
+          for (let p = 0; p < 4; p++) {
+            const px = wg.x + (((seed + p * 5) % 9) - 4) * (wg.w * 0.08);
+            const pz = wg.z + (((seed + p * 3) % 7) - 3) * (wg.d * 0.08);
+            if ((seed + p) % 3 === 0) {
+              // Small roof tree
+              const treeTop = new THREE.Mesh(new THREE.DodecahedronGeometry(1.15, 0), shrubMat);
+              treeTop.position.set(px, wg.h + 1.8, pz);
+              g.add(treeTop);
+            } else {
+              // Shrub + pink or yellow flowers
+              const shrub = new THREE.Mesh(new THREE.SphereGeometry(0.75, 6, 6), shrubMat);
+              shrub.position.set(px, wg.h + 1.1, pz);
+              g.add(shrub);
+
+              const flower = new THREE.Mesh(
+                new THREE.SphereGeometry(0.32, 5, 5),
+                (seed + p) % 2 === 0 ? flowerPinkMat : flowerYellowMat
+              );
+              flower.position.set(px + 0.5, wg.h + 0.95, pz + 0.3);
+              g.add(flower);
+            }
+          }
+        });
+
+        // Interior Courtyard Garden: Grass, Brick Paths, Trees & Round Pond
+        const yardGrass = new THREE.Mesh(new THREE.PlaneGeometry(outerW - wingThick * 2, outerD - wingThick * 2), roofGrassMat);
+        yardGrass.rotation.x = -Math.PI / 2;
+        yardGrass.position.y = 0.14;
+        g.add(yardGrass);
+
+        const pond = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 0.25, 16), pondMat);
+        pond.position.set(0, 0.2, 0);
+        g.add(pond);
+
+        const yardTree = new THREE.Mesh(new THREE.DodecahedronGeometry(2.1, 1), shrubMat);
+        yardTree.position.set(-5.5, 3.2, -3.5);
+        g.add(yardTree);
+
+        g.position.set(cx, 0, cz);
+        scene.add(g);
+        addBuildingCollider(cx, cz, outerW, outerD);
+      }
+
+      const rightLowBlocks = [
+        { x: 60, z: 158 }, { x: 110, z: 158 }, { x: 160, z: 158 },
+        { x: 60, z: 112 }, { x: 110, z: 112 }, { x: 160, z: 112 },
+        { x: 60, z: 66 },  { x: 110, z: 66 },  { x: 160, z: 66 },
+        { x: 60, z: 22 },  { x: 110, z: 22 },  { x: 160, z: 22 },
+        { x: 60, z: -22 }, { x: 110, z: -22 }, { x: 160, z: -22 }
+      ];
+      rightLowBlocks.forEach((b, i) => createCourtyardGreenRoofBlock(b.x, b.z, i));
+
+      // -----------------------------------------------------------------------
+      // F. DECONSTRUCTIVIST LANDMARK (Behind railway on Right Bank: x=72, z=-68)
+      // Large tilted shapes leaning & cutting into each other at sharp angles,
+      // clad in gold metal, silver, and glass with dramatic dark gaps.
+      // -----------------------------------------------------------------------
+      function buildDeconstructivistLandmark(cx, cz) {
+        const g = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({ color: 0xeab308, metalness: 0.78, roughness: 0.22 });
+        const silverMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, metalness: 0.8, roughness: 0.25 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, metalness: 0.4, roughness: 0.15 });
+
+        const shards = [
+          { w: 15, h: 28, d: 13, x: -7, y: 12, z: -4, rx: 0.24, ry: 0.35, rz: -0.28, mat: goldMat },
+          { w: 14, h: 34, d: 12, x: 6, y: 15, z: 5, rx: -0.22, ry: -0.4, rz: 0.32, mat: goldMat },
+          { w: 16, h: 22, d: 11, x: -3, y: 10, z: 8, rx: 0.35, ry: 0.15, rz: 0.25, mat: silverMat },
+          { w: 12, h: 30, d: 12, x: 8, y: 13, z: -7, rx: -0.3, ry: 0.5, rz: -0.22, mat: glassMat },
+          { w: 13, h: 24, d: 10, x: 0, y: 18, z: 0, rx: 0.18, ry: -0.6, rz: 0.38, mat: goldMat }
+        ];
+
+        shards.forEach((s) => {
+          const mesh = new THREE.Mesh(new THREE.BoxGeometry(s.w, s.h, s.d), s.mat);
+          mesh.position.set(s.x, s.y, s.z);
+          mesh.rotation.set(s.rx, s.ry, s.rz);
+          mesh.castShadow = true;
+          g.add(mesh);
+        });
+
+        g.position.set(cx, 0, cz);
+        scene.add(g);
+        addBuildingCollider(cx, cz, 32, 28);
+      }
+      buildDeconstructivistLandmark(68, -68);
+
+      // -----------------------------------------------------------------------
+      // G. MODERN GLASS DOWNTOWN & SKYBRIDGES (Far Right Bank: z from -125 to -190)
+      // Blue-green glass Curtain Wall skyscrapers (rounded, twisted, slanted-top,
+      // and one supertall tower) connected by enclosed glass Skybridges with
+      // bright red zigzag steel trusses.
+      // -----------------------------------------------------------------------
+      const curtainMat = new THREE.MeshStandardMaterial({
+        map: textures.curtainGlass,
+        metalness: 0.65,
+        roughness: 0.15
+      });
+
+      // 1. Rounded Glass Tower
+      const roundTower = new THREE.Mesh(new THREE.CylinderGeometry(12, 12, 86, 24), curtainMat);
+      roundTower.position.set(65, 43, -135);
+      roundTower.castShadow = true;
+      scene.add(roundTower);
+      addBuildingCollider(65, -135, 24, 24);
+
+      // 2. Twisted Glass Tower (stacked rotated segments)
+      const twistedGroup = new THREE.Group();
+      for (let s = 0; s < 14; s++) {
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(20, 6.8, 20), curtainMat);
+        seg.position.y = 3.4 + s * 6.8;
+        seg.rotation.y = s * 0.085;
+        seg.castShadow = true;
+        twistedGroup.add(seg);
+      }
+      twistedGroup.position.set(112, 0, -135);
+      scene.add(twistedGroup);
+      addBuildingCollider(112, -135, 22, 22);
+
+      // 3. Slanted-Top Glass Tower
+      const slantGroup = new THREE.Group();
+      const slantBody = new THREE.Mesh(new THREE.BoxGeometry(22, 82, 22), curtainMat);
+      slantBody.position.y = 41;
+      slantBody.castShadow = true;
+      slantGroup.add(slantBody);
+      const slantCap = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 15.5, 16, 4), curtainMat);
+      slantCap.rotation.y = Math.PI / 4;
+      slantCap.position.y = 90;
+      slantGroup.add(slantCap);
+      slantGroup.position.set(160, 0, -135);
+      scene.add(slantGroup);
+      addBuildingCollider(160, -135, 22, 22);
+
+      // 4. Supertall Glass Skyscraper (much taller than the rest)
+      const superTower = new THREE.Mesh(new THREE.BoxGeometry(26, 142, 26), curtainMat);
+      superTower.position.set(112, 71, -182);
+      superTower.castShadow = true;
+      scene.add(superTower);
+      const superSpire = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.2, 1.2, 24, 8),
+        new THREE.MeshStandardMaterial({ color: 0xf8fafc, metalness: 0.8, roughness: 0.2 })
+      );
+      superSpire.position.set(112, 154, -182);
+      scene.add(superSpire);
+      addBuildingCollider(112, -182, 26, 26);
+
+      // 5. Flanking Glass Tower
+      const flankTower = new THREE.Mesh(new THREE.BoxGeometry(22, 92, 22), curtainMat);
+      flankTower.position.set(65, 46, -182);
+      flankTower.castShadow = true;
+      scene.add(flankTower);
+      addBuildingCollider(65, -182, 22, 22);
+
+      // SKYBRIDGES WITH GLASS WALLS & BRIGHT RED ZIGZAG STEEL BRACES
+      const bridgeGlassMat = new THREE.MeshStandardMaterial({
+        color: 0x7dd3fc, transparent: true, opacity: 0.55, roughness: 0.1
+      });
+      const redSteelMat = new THREE.MeshStandardMaterial({ color: 0xef4444, roughness: 0.35, metalness: 0.4 });
+
+      function createSkybridge(p1, p2, y) {
+        const dx = p2.x - p1.x;
+        const dz = p2.z - p1.z;
+        const len = Math.hypot(dx, dz);
+        const angle = Math.atan2(dx, dz);
+
+        const sb = new THREE.Group();
+        const tube = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.6, len), bridgeGlassMat);
+        sb.add(tube);
+
+        // Floor & Roof beams
+        const floorBeam = new THREE.Mesh(new THREE.BoxGeometry(4.1, 0.4, len), redSteelMat);
+        floorBeam.position.y = -1.8;
+        sb.add(floorBeam);
+        const roofBeam = floorBeam.clone();
+        roofBeam.position.y = 1.8;
+        sb.add(roofBeam);
+
+        // Bright red zigzag steel trusses along both sides
+        const bays = Math.max(4, Math.floor(len / 4));
+        const bayLen = len / bays;
+        for (let i = 0; i < bays; i++) {
+          const z0 = -len * 0.5 + (i + 0.5) * bayLen;
+          [-1.95, 1.95].forEach((sideX) => {
+            const brace = new THREE.Mesh(new THREE.BoxGeometry(0.25, 4.4, 0.25), redSteelMat);
+            brace.position.set(sideX, 0, z0);
+            brace.rotation.x = (i % 2 === 0 ? 1 : -1) * 0.65;
+            sb.add(brace);
+          });
+        }
+
+        sb.position.set((p1.x + p2.x) * 0.5, y, (p1.z + p2.z) * 0.5);
+        sb.rotation.y = angle;
+        scene.add(sb);
+      }
+
+      createSkybridge({ x: 65, z: -135 }, { x: 112, z: -135 }, 46);
+      createSkybridge({ x: 112, z: -135 }, { x: 160, z: -135 }, 62);
+      createSkybridge({ x: 112, z: -135 }, { x: 112, z: -182 }, 76);
+      createSkybridge({ x: 65, z: -182 }, { x: 112, z: -182 }, 54);
+    }
+
+    // =========================================================================
+    // 5. TRAFFIC CARS, WHITE RIVER BOATS, PEDESTRIANS & POIs
+    // =========================================================================
+    function buildLivingWorldEntities() {
+      // Small White Boats on the River
+      const boatWhiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+      const boatTrimMat = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.4 });
+      for (let i = 0; i < 6; i++) {
+        const boat = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.1, 6.2), boatWhiteMat);
+        hull.position.y = 0.45;
+        boat.add(hull);
+        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.0, 2.4), boatTrimMat);
+        cabin.position.set(0, 1.2, -0.4);
+        boat.add(cabin);
+        const startZ = -180 + i * 65;
+        boat.position.set(getRiverCenterX(startZ) + (i % 2 === 0 ? -6 : 6), 0.1, startZ);
+        scene.add(boat);
+        boats.push({ mesh: boat, z: startZ, dir: i % 2 === 0 ? 1 : -1, laneOffset: i % 2 === 0 ? -6 : 6, speed: 4 + (i % 3) });
+      }
+
+      // Ambient Traffic Cars on Main Avenues
+      const carColors = [0xef4444, 0x3b82f6, 0xf59e0b, 0x10b981, 0xf8fafc, 0x64748b];
+      function spawnCar(x, z, axis, dir, color) {
+        const car = new THREE.Group();
+        const body = new THREE.Mesh(
+          new THREE.BoxGeometry(2.3, 1.0, 4.4),
+          new THREE.MeshStandardMaterial({ color, roughness: 0.35, metalness: 0.3 })
+        );
+        body.position.y = 0.7;
+        body.castShadow = true;
+        car.add(body);
+        const roof = new THREE.Mesh(
+          new THREE.BoxGeometry(1.9, 0.75, 2.3),
+          new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.2 })
+        );
+        roof.position.set(0, 1.45, -0.2);
+        car.add(roof);
+        car.position.set(x, 0, z);
+        if (axis === "x") car.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+        else car.rotation.y = dir > 0 ? 0 : Math.PI;
+        scene.add(car);
+        dynamicCars.push({ mesh: car, axis, dir, speed: 12 + Math.random() * 5 });
+      }
+
+      [-135, -85, 85, 135].forEach((x, idx) => {
+        spawnCar(x + 2.2, -140 + idx * 50, "z", 1, carColors[idx % carColors.length]);
+        spawnCar(x - 2.2, 140 - idx * 45, "z", -1, carColors[(idx + 2) % carColors.length]);
+      });
+
+      // Walking NPC Pedestrians
+      const shirtColors = [0xf43f5e, 0x38bdf8, 0xa855f7, 0xfbbf24, 0x34d399];
+      for (let i = 0; i < 24; i++) {
+        const npc = new THREE.Group();
+        const torso = new THREE.Mesh(
+          new THREE.BoxGeometry(0.65, 1.0, 0.38),
+          new THREE.MeshStandardMaterial({ color: shirtColors[i % shirtColors.length] })
+        );
+        torso.position.y = 1.15;
+        npc.add(torso);
+        const head = new THREE.Mesh(
+          new THREE.SphereGeometry(0.26, 8, 8),
+          new THREE.MeshStandardMaterial({ color: 0xf1c27d })
+        );
+        head.position.y = 1.9;
+        npc.add(head);
+
+        const bankSide = i % 2 === 0 ? -1 : 1;
+        const nx = bankSide * (52 + (i % 5) * 24);
+        const nz = -160 + i * 14;
+        npc.position.set(nx, 0, nz);
+        scene.add(npc);
+        pedestrians.push({
+          mesh: npc,
+          dirZ: i % 2 === 0 ? 1 : -1,
+          minZ: nz - 28,
+          maxZ: nz + 28,
+          speed: 2.2 + (i % 3) * 0.4
+        });
+      }
+
+      // Interactive City Locations (POIs) & Delivery Hubs
+      const poiDefinitions = [
+        { id: "bistro", name: "Old Town Bistro", tag: "Restaurant & Jobs", x: -85, z: 112, color: 0xf59e0b, desc: "Buy hot meals, coffee, or work a paid Restaurant Kitchen Shift ($32)." },
+        { id: "bikeshop", name: "Riverfront Cycle Works", tag: "Bicycle Dealer", x: -85, z: 82, color: 0x38bdf8, desc: "Buy your first Bicycle ($120), repair frame condition, or upgrade gears." },
+        { id: "motodealer", name: "Apex Moto & Garage", tag: "Motorcycle & Repair", x: 85, z: 82, color: 0xf97316, desc: "Purchase a Street Motorcycle ($650), repair vehicles, or work as Mechanic Assistant ($45)." },
+        { id: "gas1", name: "Metro Fuel Station", tag: "Gas & Convenience", x: 85, z: 22, color: 0xef4444, desc: "Refuel your motorcycle tank and grab cold energy drinks." },
+        { id: "supermarket", name: "Courtyard Fresh Market", tag: "Supermarket & Jobs", x: 85, z: 112, color: 0x10b981, desc: "Buy groceries to restore hunger/thirst or work a Supermarket Stocker Shift ($28)." },
+        { id: "motel", name: "Parisian Loft & Hostel", tag: "Accommodation", x: -85, z: 22, color: 0xa855f7, desc: "Sleep to restore 100% Energy & Health, or rent a permanent apartment." },
+        { id: "bank", name: "Historic First Bank", tag: "Finance & Loans", x: -85, z: -135, color: 0x06b6d4, desc: "Deposit/withdraw savings safely, take startup loans, or repay debt." },
+        { id: "warehouse", name: "Viaduct Freight Depot", tag: "Warehouse & Cargo", x: 85, z: -68, color: 0xeab308, desc: "Work heavy Warehouse Loader Shifts ($42) or pick up high-value cargo." },
+        { id: "hq", name: "Skybridge Logistics HQ", tag: "Tycoon Office", x: 85, z: -135, color: 0xec4899, desc: "Register your Delivery Company ($1,000), hire couriers, and manage your fleet." },
+        { id: "cathedral", name: "St. Jude Riverside Cathedral", tag: "Landmark & Freelance", x: -48, z: 66, color: 0xfef08a, desc: "Reflect to boost Reputation or take local Street Cleaning & Tour Freelance gigs ($24)." }
+      ];
+
+      poiDefinitions.forEach((p) => {
+        const ringGeo = new THREE.RingGeometry(1.6, 2.3, 24);
+        const ringMat = new THREE.MeshBasicMaterial({ color: p.color, side: THREE.DoubleSide });
+        const ring = new THREE.Mesh(ringGeo, ringMat);
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.set(p.x, 0.16, p.z);
+        scene.add(ring);
+
+        const pillarGeo = new THREE.CylinderGeometry(0.18, 0.18, 7, 8);
+        const pillarMat = new THREE.MeshBasicMaterial({ color: p.color, transparent: true, opacity: 0.45 });
+        const pillar = new THREE.Mesh(pillarGeo, pillarMat);
+        pillar.position.set(p.x, 3.5, p.z);
+        scene.add(pillar);
+
+        pois.push({ ...p, ring, pillar });
+      });
+
+      // Delivery Nodes across all districts
+      const nodes = [
+        { name: "Old Town Bakery", district: "Old Town", x: -110, z: 135 },
+        { name: "Cathedral Plaza", district: "Waterfront", x: -50, z: 66 },
+        { name: "Boulevard Café", district: "Parisian Quarter", x: -110, z: 0 },
+        { name: "Historic Exchange", district: "Historic Downtown", x: -85, z: -158 },
+        { name: "Courtyard Residence 4B", district: "Green Roof District", x: 85, z: 135 },
+        { name: "Garden Pond Apts", district: "Green Roof District", x: 135, z: 45 },
+        { name: "Deconstructivist Gallery", district: "Arts Landmark", x: 85, z: -68 },
+        { name: "Skybridge Tower North", district: "Glass Downtown", x: 85, z: -158 },
+        { name: "Supertall Penthouse", district: "Glass Downtown", x: 135, z: -180 },
+        { name: "River South Pier", district: "South Bridge", x: -52, z: 80 }
+      ];
+      deliveryNodes.push(...nodes);
+
+      // Hidden Collectible Cash Briefcases ($75 - $150 each)
+      const briefcaseSpots = [
+        { id: "bc1", x: -46, z: 145, reward: 85 },
+        { id: "bc2", x: -158, z: -45, reward: 110 },
+        { id: "bc3", x: 110, z: 112, reward: 95 },
+        { id: "bc4", x: 54, z: -68, reward: 150 },
+        { id: "bc5", x: 158, z: -160, reward: 200 }
+      ];
+      const bcGeo = new THREE.BoxGeometry(0.9, 0.65, 0.35);
+      const bcMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.7, roughness: 0.2 });
+      briefcaseSpots.forEach((b) => {
+        const mesh = new THREE.Mesh(bcGeo, bcMat);
+        mesh.position.set(b.x, 1.0, b.z);
+        scene.add(mesh);
+        briefcaseMeshes.push({ ...b, mesh });
+      });
+    }
+
+    // =========================================================================
+    // 6. THIRD-PERSON PLAYER CHARACTER, BICYCLE & MOTORCYCLE MESHES
+    // =========================================================================
+    const playerGroup = new THREE.Group();
+    scene.add(playerGroup);
+
+    // Human Character Mesh
+    const humanMesh = new THREE.Group();
+    const jacketMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.6 });
+    const pantsMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.8 });
+    const skinMat = new THREE.MeshStandardMaterial({ color: 0xf1c27d, roughness: 0.7 });
+    const bagMat = new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.4 });
+
+    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.26), pantsMat);
+    leftLeg.position.set(-0.16, 0.425, 0);
+    humanMesh.add(leftLeg);
+
+    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.85, 0.26), pantsMat);
+    rightLeg.position.set(0.16, 0.425, 0);
+    humanMesh.add(rightLeg);
+
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.9, 0.36), jacketMat);
+    torso.position.y = 1.28;
+    torso.castShadow = true;
+    humanMesh.add(torso);
+
+    // Insulated Courier Backpack
+    const backpack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.68, 0.34), bagMat);
+    backpack.position.set(0, 1.32, -0.32);
+    humanMesh.add(backpack);
+
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.25, 10, 10), skinMat);
+    head.position.y = 1.98;
+    humanMesh.add(head);
+
+    playerGroup.add(humanMesh);
+
+    // Bicycle Mesh (attached under player when riding bike)
+    const bikeMesh = new THREE.Group();
+    const wheelGeo = new THREE.TorusGeometry(0.42, 0.07, 8, 18);
+    const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827 });
+    const bikeFrameMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.6 });
+    const frontWheel = new THREE.Mesh(wheelGeo, tireMat);
+    frontWheel.rotation.y = Math.PI / 2;
+    frontWheel.position.set(0, 0.45, 0.72);
+    bikeMesh.add(frontWheel);
+    const rearWheel = frontWheel.clone();
+    rearWheel.position.z = -0.72;
+    bikeMesh.add(rearWheel);
+    const frameBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.14, 1.45), bikeFrameMat);
+    frameBar.position.set(0, 0.78, 0);
+    bikeMesh.add(frameBar);
+    const handleBar = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.1, 0.1), bikeFrameMat);
+    handleBar.position.set(0, 1.15, 0.62);
+    bikeMesh.add(handleBar);
+    bikeMesh.visible = false;
+    playerGroup.add(bikeMesh);
+
+    // Motorcycle Mesh (attached under player when riding moto)
+    const motoMesh = new THREE.Group();
+    const motoBodyMat = new THREE.MeshStandardMaterial({ color: 0xf97316, metalness: 0.5, roughness: 0.3 });
+    const mFront = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.13, 8, 18), tireMat);
+    mFront.rotation.y = Math.PI / 2;
+    mFront.position.set(0, 0.5, 0.92);
+    motoMesh.add(mFront);
+    const mRear = mFront.clone();
+    mRear.position.z = -0.92;
+    motoMesh.add(mRear);
+    const chassis = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.55, 1.85), motoBodyMat);
+    chassis.position.set(0, 0.82, 0);
+    chassis.castShadow = true;
+    motoMesh.add(chassis);
+    const cargoBox = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.52, 0.58), bagMat);
+    cargoBox.position.set(0, 1.25, -0.82);
+    motoMesh.add(cargoBox);
+    motoMesh.visible = false;
+    playerGroup.add(motoMesh);
+
+    // Mission World Beacons (Cyan = Pickup, Gold = Dropoff)
+    const pickupBeacon = new THREE.Group();
+    const pCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.5, 1.5, 28, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.35, side: THREE.DoubleSide })
+    );
+    pCyl.position.y = 14;
+    pickupBeacon.add(pCyl);
+    pickupBeacon.visible = false;
+    scene.add(pickupBeacon);
+
+    const dropoffBeacon = new THREE.Group();
+    const dCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(1.7, 1.7, 32, 16, 1, true),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, transparent: true, opacity: 0.4, side: THREE.DoubleSide })
+    );
+    dCyl.position.y = 16;
+    dropoffBeacon.add(dCyl);
+    dropoffBeacon.visible = false;
+    scene.add(dropoffBeacon);
+
+    // Build the Entire City Now
+    buildTerrainAndRiver();
+    buildStreetsAndBridges();
+    buildArchitecturalCity();
+    buildLivingWorldEntities();
+
+    // =========================================================================
+    // 7. DELIVERY JOB GENERATOR & GAMEPLAY LOGIC
+    // =========================================================================
+    const JOB_TEMPLATES = [
+      { type: "Restaurant Food", req: "foot", basePay: 28, timeSec: 150, note: "Keep warm! Customer tips well for fast service." },
+      { type: "Grocery Bag", req: "foot", basePay: 34, timeSec: 170, note: "Fragile eggs and fresh produce inside." },
+      { type: "Legal Documents", req: "foot", basePay: 42, timeSec: 140, note: "Confidential envelope for law office." },
+      { type: "Express Parcel", req: "bike", basePay: 58, timeSec: 150, note: "Cross-district parcel requiring cycle speed." },
+      { type: "Artisan Coffee & Pastries", req: "bike", basePay: 48, timeSec: 130, note: "Deliver before the foam settles!" },
+      { type: "Consumer Electronics", req: "bike", basePay: 75, timeSec: 165, note: "High-value boxed tablet. Handle carefully." },
+      { type: "Corporate Urgent Cargo", req: "moto", basePay: 125, timeSec: 145, note: "Executive deadline at Glass Downtown." },
+      { type: "Medical Supply Rush", req: "moto", basePay: 155, timeSec: 135, note: "Priority courier transport across bridges." },
+      { type: "Warehouse Bulk Crate", req: "moto", basePay: 140, timeSec: 160, note: "Heavy strapped cargo from Viaduct Depot." },
+      { type: "VIP Luxury Watch", req: "moto", basePay: 210, timeSec: 140, note: "High-security delivery. High police penalty if stolen!" }
+    ];
+
+    function generateJobBoard() {
+      const jobs = [];
+      for (let i = 0; i < 6; i++) {
+        const tpl = JOB_TEMPLATES[(i + Math.floor(Math.random() * JOB_TEMPLATES.length)) % JOB_TEMPLATES.length];
+        const pIdx = Math.floor(Math.random() * deliveryNodes.length);
+        let dIdx = Math.floor(Math.random() * deliveryNodes.length);
+        if (dIdx === pIdx) dIdx = (pIdx + 3) % deliveryNodes.length;
+        const pickup = deliveryNodes[pIdx];
+        const dropoff = deliveryNodes[dIdx];
+        const dist = Math.round(Math.hypot(dropoff.x - pickup.x, dropoff.z - pickup.z));
+        const repBonus = 1 + Math.max(0, (state.reputation - 50) * 0.005);
+        const pay = Math.round((tpl.basePay + dist * 0.14) * repBonus);
+
+        jobs.push({
+          id: "job_" + Date.now() + "_" + i + "_" + Math.random().toString(36).slice(2, 6),
+          type: tpl.type,
+          req: tpl.req,
+          pickup,
+          dropoff,
+          dist,
+          pay,
+          timeLeft: tpl.timeSec + Math.round(dist * 0.25),
+          note: tpl.note,
+          pickedUp: false
+        });
+      }
+      state.availableJobs = jobs;
+    }
+
+    function showToast(msg, tone = "info") {
+      const container = document.getElementById("toast-container");
+      const el = document.createElement("div");
+      const colors = {
+        info: "border-cyan-400/40 text-cyan-200",
+        success: "border-emerald-400/40 text-emerald-200",
+        warn: "border-amber-400/40 text-amber-200",
+        danger: "border-rose-400/40 text-rose-200"
+      };
+      el.className = `glass-panel rounded-xl px-3.5 py-2.5 text-xs font-semibold border ${colors[tone] || colors.info} shadow-lg transition-all`;
+      el.textContent = msg;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        setTimeout(() => el.remove(), 300);
+      }, 3600);
+    }
+
+    function getDistrictName(x, z) {
+      const rx = getRiverCenterX(z);
+      if (Math.abs(x - rx) <= RIVER_HALF_WIDTH + 4) return "Metro River & Bridges";
+      if (x < rx) {
+        if (z > 85) return "Old Town Waterfront";
+        if (z > 50 && x > -90) return "Gothic Cathedral Quarter";
+        if (z > -85) return "Parisian Boulevard & Park";
+        return "Historic Stepped Downtown";
+      } else {
+        if (z > -45) return "Green Roof Courtyard District";
+        if (z > -105) return "Deconstructivist Arts Plaza";
+        return "Modern Glass Skybridge Downtown";
+      }
+    }
+
+    function setVehicleMode(mode) {
+      if (mode === "bike" && !state.vehicles.bike.owned) {
+        showToast("You don't own a Bicycle yet! Visit Cycle Works ($120).", "warn");
+        return;
+      }
+      if (mode === "moto" && !state.vehicles.moto.owned) {
+        showToast("You don't own a Motorcycle yet! Visit Apex Moto ($650).", "warn");
+        return;
+      }
+      if (mode === "moto" && state.vehicles.moto.fuel <= 0) {
+        showToast("Motorcycle tank is empty! Refuel at Metro Gas Station.", "danger");
+        return;
+      }
+      state.currentVehicle = mode;
+      bikeMesh.visible = mode === "bike";
+      motoMesh.visible = mode === "moto";
+      humanMesh.position.y = mode === "foot" ? 0 : 0.42;
+      showToast(`Switched transport to: ${mode === "foot" ? "On Foot" : mode === "bike" ? "Courier Bicycle" : "Street Motorcycle"}`, "info");
+      updateHUD();
+    }
+
+    function acceptJob(jobId) {
+      if (state.activeMission) {
+        showToast("Finish or abandon your current delivery first!", "warn");
+        return;
+      }
+      const idx = state.availableJobs.findIndex((j) => j.id === jobId);
+      if (idx === -1) return;
+      const job = state.availableJobs[idx];
+      if (job.req === "bike" && !state.vehicles.bike.owned && !state.vehicles.moto.owned) {
+        showToast("Requires at least a Bicycle! Buy one at Riverfront Cycle Works.", "warn");
+        return;
+      }
+      if (job.req === "moto" && !state.vehicles.moto.owned) {
+        showToast("Requires a Motorcycle! Buy one at Apex Moto Dealer.", "warn");
+        return;
+      }
+      state.availableJobs.splice(idx, 1);
+      state.activeMission = { ...job, pickedUp: false };
+      pickupBeacon.position.set(job.pickup.x, 0, job.pickup.z);
+      pickupBeacon.visible = true;
+      dropoffBeacon.position.set(job.dropoff.x, 0, job.dropoff.z);
+      dropoffBeacon.visible = false;
+      closeTablet();
+      showToast(`Contract Accepted: ${job.type} ($${job.pay})`, "success");
+      updateHUD();
+    }
+
+    function completeActiveDelivery() {
+      const m = state.activeMission;
+      if (!m) return;
+      const timeBonus = m.timeLeft > 45 ? Math.round(m.pay * 0.15) : 0;
+      const totalEarned = m.pay + timeBonus;
+      state.cash += totalEarned;
+      state.reputation = Math.min(100, state.reputation + 3);
+      state.completedDeliveries += 1;
+      state.xp += 35;
+      if (state.xp >= state.level * 100) {
+        state.level += 1;
+        showToast(`Level Up! You are now Courier Level ${state.level}!`, "success");
+      }
+      pickupBeacon.visible = false;
+      dropoffBeacon.visible = false;
+      state.activeMission = null;
+      generateJobBoard();
+      showToast(`Delivery Complete! +$${totalEarned} (${timeBonus > 0 ? "+$" + timeBonus + " speed tip!" : "On time"})`, "success");
+      updateHUD();
+    }
+
+    function unethicalStealCargo() {
+      const m = state.activeMission;
+      if (!m) return;
+      if (!m.pickedUp) {
+        showToast("Pick up the cargo first before you can tamper with or eat it!", "warn");
+        return;
+      }
+      if (m.type.includes("Food") || m.type.includes("Grocery") || m.type.includes("Coffee")) {
+        state.stats.hunger = Math.min(100, state.stats.hunger + 45);
+        state.stats.thirst = Math.min(100, state.stats.thirst + 25);
+        showToast("You ate the customer's order! Hunger restored, but Reputation plummeted.", "danger");
+      } else {
+        const fencedCash = Math.round(m.pay * 0.65);
+        state.cash += fencedCash;
+        showToast(`You fenced the stolen cargo on the black market for +$${fencedCash}!`, "danger");
+      }
+      state.reputation = Math.max(0, state.reputation - 12);
+      state.policeHeat = Math.min(100, state.policeHeat + 25);
+      state.stolenCount += 1;
+      pickupBeacon.visible = false;
+      dropoffBeacon.visible = false;
+      state.activeMission = null;
+      updateHUD();
+    }
+
+    // =========================================================================
+    // 8. INPUT HANDLING, CAMERA ORBIT & COLLISION PHYSICS
+    // =========================================================================
+    const keys = {};
+    let cameraYaw = 0;
+    let cameraPitch = 0.34;
+    let cameraDist = 11.5;
+    let isDraggingCam = false;
+    let lastMouseX = 0;
+    let lastMouseY = 0;
+    let playerVelY = 0;
+    let isGrounded = true;
+    let currentSpeed = 0;
+    let walkAnimPhase = 0;
+    let nearbyPOI = null;
+
+    window.addEventListener("keydown", (e) => {
+      keys[e.code] = true;
+      if (e.code === "Tab" || e.code === "KeyM") {
+        e.preventDefault();
+        toggleTablet();
+      } else if (e.code === "Escape") {
+        closeTablet();
+        closePOIModal();
+      } else if (e.code === "KeyE") {
+        if (nearbyPOI && document.getElementById("tablet-modal").classList.contains("hidden")) {
+          openPOIModal(nearbyPOI);
+        }
+      } else if (e.code === "KeyV") {
+        cycleVehicle();
+      } else if (e.code === "Backquote") {
+        openTablet("system");
+      }
+    });
+
+    window.addEventListener("keyup", (e) => {
+      keys[e.code] = false;
+    });
+
+    canvas.addEventListener("mousedown", (e) => {
+      isDraggingCam = true;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+    });
+    window.addEventListener("mouseup", () => { isDraggingCam = false; });
+    window.addEventListener("mousemove", (e) => {
+      if (!isDraggingCam) return;
+      const dx = e.clientX - lastMouseX;
+      const dy = e.clientY - lastMouseY;
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
+      cameraYaw -= dx * 0.0065;
+      cameraPitch = Math.max(0.12, Math.min(1.15, cameraPitch + dy * 0.005));
+    });
+    canvas.addEventListener("wheel", (e) => {
+      cameraDist = Math.max(5.5, Math.min(26, cameraDist + e.deltaY * 0.01));
+    }, { passive: true });
+
+    // Touch controls binding
+    document.querySelectorAll(".touch-btn").forEach((btn) => {
+      const code = btn.getAttribute("data-key");
+      btn.addEventListener("touchstart", (e) => { e.preventDefault(); keys[code] = true; });
+      btn.addEventListener("touchend", (e) => { e.preventDefault(); keys[code] = false; });
+    });
+    document.getElementById("touch-interact").addEventListener("click", () => {
+      if (nearbyPOI) openPOIModal(nearbyPOI);
+    });
+
+    function cycleVehicle() {
+      const order = ["foot"];
+      if (state.vehicles.bike.owned) order.push("bike");
+      if (state.vehicles.moto.owned) order.push("moto");
+      const next = order[(order.indexOf(state.currentVehicle) + 1) % order.length];
+      setVehicleMode(next);
+    }
+
+    function checkBlockedPosition(nx, nz) {
+      // World outer bounds
+      if (nx < -215 || nx > 215 || nz < -215 || nz > 215) return true;
+
+      // River water check (allow crossing only on the two low bridges at z=80 and z=-10)
+      const rx = getRiverCenterX(nz);
+      if (Math.abs(nx - rx) < RIVER_HALF_WIDTH - 0.5) {
+        const onSouthBridge = Math.abs(nz - 80) < 5.5;
+        const onMidBridge = Math.abs(nz - (-10)) < 5.5;
+        if (!onSouthBridge && !onMidBridge) return true;
+      }
+
+      // Building AABB colliders
+      for (let i = 0; i < colliders.length; i++) {
+        const c = colliders[i];
+        if (nx > c.minX && nx < c.maxX && nz > c.minZ && nz < c.maxZ) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function getGroundHeightAt(x, z) {
+      const rx = getRiverCenterX(z);
+      if (Math.abs(x - rx) < RIVER_HALF_WIDTH + 6) {
+        if (Math.abs(z - 80) < 6 || Math.abs(z - (-10)) < 6) return 2.1;
+      }
+      return 0;
+    }
+
+    // =========================================================================
+    // 9. UI MODALS: COURIER TABLET, POI INTERACTIONS, MINIMAP & HUD
+    // =========================================================================
+    let activeTab = "jobs";
+
+    function openTablet(tabName = activeTab) {
+      activeTab = tabName;
+      const modal = document.getElementById("tablet-modal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      renderTablet();
+    }
+
+    function closeTablet() {
+      const modal = document.getElementById("tablet-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    function toggleTablet() {
+      const modal = document.getElementById("tablet-modal");
+      if (modal.classList.contains("hidden")) openTablet();
+      else closeTablet();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeTab = btn.getAttribute("data-tab");
+        renderTablet();
+      });
+    });
+
+    function renderTablet() {
+      document.getElementById("tablet-subtitle").textContent =
+        `${state.company.founded ? state.company.name + " CEO" : "Independent Courier"} • Level ${state.level} (${state.completedDeliveries} Deliveries)`;
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const t = btn.getAttribute("data-tab");
+        if (t === activeTab) {
+          btn.className = "tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500 text-slate-950 cursor-pointer whitespace-nowrap";
+        } else {
+          btn.className = "tab-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-slate-800 text-slate-300 hover:text-white cursor-pointer whitespace-nowrap";
+        }
+      });
+
+      const body = document.getElementById("tablet-body");
+
+      if (activeTab === "jobs") {
+        body.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-bold text-white text-base">Live City Delivery Contracts</h3>
+              <p class="text-xs text-slate-400">Accept contracts matching your transport tier. Higher reputation increases payouts.</p>
+            </div>
+            <button id="btn-refresh-jobs" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold cursor-pointer">
+              ↻ Refresh Board
+            </button>
+          </div>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${state.availableJobs.map((j) => {
+              const reqBadge = j.req === "foot"
+                ? `<span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">On Foot / Any</span>`
+                : j.req === "bike"
+                ? `<span class="px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 text-[10px] font-bold">🚲 Bicycle+</span>`
+                : `<span class="px-2 py-0.5 rounded bg-orange-500/20 text-orange-300 text-[10px] font-bold">🏍 Motorcycle</span>`;
+              return `
+                <div class="glass-light rounded-2xl p-4 flex flex-col justify-between gap-3">
+                  <div>
+                    <div class="flex items-center justify-between gap-2 mb-1">
+                      <span class="font-bold text-white text-sm">${j.type}</span>
+                      ${reqBadge}
+                    </div>
+                    <div class="text-xs text-slate-300 space-y-0.5">
+                      <div><span class="text-cyan-400 font-semibold">Pickup:</span> ${j.pickup.name} (${j.pickup.district})</div>
+                      <div><span class="text-amber-400 font-semibold">Dropoff:</span> ${j.dropoff.name} (${j.dropoff.district})</div>
+                      <div class="text-slate-400 italic pt-1">"${j.note}"</div>
+                    </div>
+                  </div>
+                  <div class="flex items-center justify-between pt-2 border-t border-white/10">
+                    <div class="mono text-xs">
+                      <span class="text-emerald-400 font-extrabold text-sm">$${j.pay}</span>
+                      <span class="text-slate-400 ml-2">${j.dist}m • ${j.timeLeft}s</span>
+                    </div>
+                    <button data-accept="${j.id}" class="accept-job-btn px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                      Accept Job
+                    </button>
+                  </div>
+                </div>
+              `;
+            }).join("")}
+          </div>
+        `;
+        document.getElementById("btn-refresh-jobs").onclick = () => { generateJobBoard(); renderTablet(); };
+        document.querySelectorAll(".accept-job-btn").forEach((b) => {
+          b.onclick = () => acceptJob(b.getAttribute("data-accept"));
+        });
+      }
+
+      else if (activeTab === "careers") {
+        const shifts = [
+          { title: "Restaurant Kitchen Shift", pay: 32, energy: 18, time: 45, desc: "Prep dishes and expedite orders at Old Town Bistro." },
+          { title: "Supermarket Cashier & Stocker", pay: 28, energy: 15, time: 40, desc: "Restock fresh produce shelves at Courtyard Market." },
+          { title: "Warehouse Freight Loader", pay: 42, energy: 24, time: 50, desc: "Load pallets at Viaduct Freight Depot." },
+          { title: "Construction Site Labor", pay: 48, energy: 28, time: 55, desc: "Assist builders near Glass Downtown." },
+          { title: "Mechanic Garage Assistant", pay: 45, energy: 20, time: 45, desc: "Change tires and tune engines at Apex Moto." },
+          { title: "Hotel Concierge & Bellhop", pay: 35, energy: 14, time: 40, desc: "Assist guests at Parisian Loft & Hostel." },
+          { title: "Street & Park Cleaning", pay: 24, energy: 14, time: 35, desc: "Keep the Riverfront Park spotless." },
+          { title: "Freelance Urban Photography", pay: 38, energy: 12, time: 40, desc: "Shoot architectural landmarks for magazines." },
+          { title: "Evening Moto Taxi Fare", pay: 55, energy: 16, time: 45, reqMoto: true, desc: "Transport commuters across the river bridges." }
+        ];
+        body.innerHTML = `
+          <div>
+            <h3 class="font-bold text-white text-base mb-1">Alternative Careers & Instant Shifts</h3>
+            <p class="text-xs text-slate-400 mb-3">Earn steady cash between deliveries. Working a shift advances game time and uses Energy.</p>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${shifts.map((s, idx) => `
+                <div class="glass-light rounded-2xl p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <div class="font-bold text-white text-sm">${s.title}</div>
+                    <div class="text-xs text-slate-300 mt-0.5">${s.desc}</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Energy: -${s.energy} • Time: +${s.time}m</div>
+                  </div>
+                  <button data-shift="${idx}" class="work-shift-btn px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs whitespace-nowrap cursor-pointer">
+                    Work (+$${s.pay})
+                  </button>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+        `;
+        document.querySelectorAll(".work-shift-btn").forEach((b) => {
+          b.onclick = () => {
+            const s = shifts[Number(b.getAttribute("data-shift"))];
+            if (s.reqMoto && !state.vehicles.moto.owned) {
+              showToast("You need a Motorcycle for Moto Taxi Fares!", "warn");
+              return;
+            }
+            if (state.stats.energy < s.energy) {
+              showToast("Too exhausted! Sleep at a hostel or drink espresso first.", "danger");
+              return;
+            }
+            state.stats.energy = Math.max(0, state.stats.energy - s.energy);
+            state.stats.hunger = Math.max(0, state.stats.hunger - 8);
+            state.stats.thirst = Math.max(0, state.stats.thirst - 10);
+            state.cash += s.pay;
+            state.timeMinutes += s.time;
+            state.reputation = Math.min(100, state.reputation + 1);
+            showToast(`Shift Complete: ${s.title} (+$${s.pay})`, "success");
+            updateHUD();
+            renderTablet();
+          };
+        });
+      }
+
+      else if (activeTab === "vehicles") {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <!-- Walking -->
+            <div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">👟</div>
+                <h4 class="font-bold text-white text-base">On Foot (Courier Shoes)</h4>
+                <p class="text-xs text-slate-300 mt-1">Zero fuel cost, full building/alley access, ideal for short local deliveries.</p>
+              </div>
+              <button id="veh-select-foot" class="mt-4 w-full py-2 rounded-xl ${state.currentVehicle === "foot" ? "bg-emerald-500 text-slate-950 font-extrabold" : "bg-slate-700 text-white font-bold"} text-xs cursor-pointer">
+                ${state.currentVehicle === "foot" ? "Active Mode" : "Walk on Foot"}
+              </button>
+            </div>
+
+            <!-- Bicycle -->
+            <div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">🚲</div>
+                <h4 class="font-bold text-white text-base">Urban Courier Bicycle</h4>
+                <p class="text-xs text-slate-300 mt-1">2x faster than walking, no fuel required, unlocks mid-tier parcel jobs.</p>
+                ${state.vehicles.bike.owned ? `<div class="mt-2 text-xs text-sky-300 font-semibold">Condition: ${Math.round(state.vehicles.bike.condition)}% • Speed Lv.${state.vehicles.bike.speedLevel}</div>` : ""}
+              </div>
+              <div class="mt-4 space-y-2">
+                ${!state.vehicles.bike.owned ? `
+                  <button id="veh-buy-bike" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                    Buy Bicycle ($120)
+                  </button>
+                ` : `
+                  <button id="veh-select-bike" class="w-full py-2 rounded-xl ${state.currentVehicle === "bike" ? "bg-emerald-500 text-slate-950 font-extrabold" : "bg-sky-500 text-slate-950 font-bold"} text-xs cursor-pointer">
+                    ${state.currentVehicle === "bike" ? "Riding Bicycle" : "Ride Bicycle"}
+                  </button>
+                  <button id="veh-upg-bike" class="w-full py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">
+                    Tune & Upgrade ($80)
+                  </button>
+                `}
+              </div>
+            </div>
+
+            <!-- Motorcycle -->
+            <div class="glass-light rounded-2xl p-4 flex flex-col justify-between">
+              <div>
+                <div class="text-2xl mb-2">🏍</div>
+                <h4 class="font-bold text-white text-base">Apex 250cc Delivery Moto</h4>
+                <p class="text-xs text-slate-300 mt-1">High-speed highway & bridge cruiser. Unlocks VIP & Corporate cargo.</p>
+                ${state.vehicles.moto.owned ? `<div class="mt-2 text-xs text-orange-300 font-semibold">Fuel: ${Math.round(state.vehicles.moto.fuel)}% • Cond: ${Math.round(state.vehicles.moto.condition)}% • Lv.${state.vehicles.moto.speedLevel}</div>` : ""}
+              </div>
+              <div class="mt-4 space-y-2">
+                ${!state.vehicles.moto.owned ? `
+                  <button id="veh-buy-moto" class="w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                    Buy Motorcycle ($650)
+                  </button>
+                ` : `
+                  <button id="veh-select-moto" class="w-full py-2 rounded-xl ${state.currentVehicle === "moto" ? "bg-emerald-500 text-slate-950 font-extrabold" : "bg-orange-500 text-slate-950 font-bold"} text-xs cursor-pointer">
+                    ${state.currentVehicle === "moto" ? "Riding Motorcycle" : "Ride Motorcycle"}
+                  </button>
+                  <div class="grid grid-cols-2 gap-1.5">
+                    <button id="veh-refuel-moto" class="py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">Refuel ($20)</button>
+                    <button id="veh-repair-moto" class="py-1.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold cursor-pointer">Repair ($45)</button>
+                  </div>
+                `}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("veh-select-foot").onclick = () => { setVehicleMode("foot"); renderTablet(); };
+        if (!state.vehicles.bike.owned) {
+          document.getElementById("veh-buy-bike").onclick = () => {
+            if (state.cash < 120) return showToast("Need $120 cash to buy the Bicycle!", "warn");
+            state.cash -= 120;
+            state.vehicles.bike.owned = true;
+            setVehicleMode("bike");
+            renderTablet();
+          };
+        } else {
+          document.getElementById("veh-select-bike").onclick = () => { setVehicleMode("bike"); renderTablet(); };
+          document.getElementById("veh-upg-bike").onclick = () => {
+            if (state.cash < 80) return showToast("Need $80 for Bicycle upgrade!", "warn");
+            state.cash -= 80;
+            state.vehicles.bike.condition = 100;
+            state.vehicles.bike.speedLevel += 1;
+            showToast("Bicycle tuned & upgraded!", "success");
+            updateHUD(); renderTablet();
+          };
+        }
+
+        if (!state.vehicles.moto.owned) {
+          document.getElementById("veh-buy-moto").onclick = () => {
+            if (state.cash < 650) return showToast("Need $650 cash to buy the Motorcycle!", "warn");
+            state.cash -= 650;
+            state.vehicles.moto.owned = true;
+            setVehicleMode("moto");
+            renderTablet();
+          };
+        } else {
+          document.getElementById("veh-select-moto").onclick = () => { setVehicleMode("moto"); renderTablet(); };
+          document.getElementById("veh-refuel-moto").onclick = () => {
+            if (state.cash < 20) return showToast("Need $20 for fuel!", "warn");
+            state.cash -= 20;
+            state.vehicles.moto.fuel = 100;
+            showToast("Motorcycle refueled to 100%!", "success");
+            updateHUD(); renderTablet();
+          };
+          document.getElementById("veh-repair-moto").onclick = () => {
+            if (state.cash < 45) return showToast("Need $45 for mechanic repairs!", "warn");
+            state.cash -= 45;
+            state.vehicles.moto.condition = 100;
+            showToast("Motorcycle repaired to 100%!", "success");
+            updateHUD(); renderTablet();
+          };
+        }
+      }
+
+      else if (activeTab === "life") {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-light rounded-2xl p-4 space-y-2.5">
+              <h4 class="font-bold text-white text-base">🍔 Food, Drink & Rest</h4>
+              <button id="life-water" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 flex justify-between text-xs font-semibold cursor-pointer">
+                <span>💧 Bottled Mineral Water (+35 Thirst)</span><span class="text-emerald-400">$5</span>
+              </button>
+              <button id="life-meal" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 flex justify-between text-xs font-semibold cursor-pointer">
+                <span>🍲 Hot Bistro Meal (+45 Hunger, +15 Health)</span><span class="text-emerald-400">$14</span>
+              </button>
+              <button id="life-espresso" class="w-full py-2 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 flex justify-between text-xs font-semibold cursor-pointer">
+                <span>☕ Double Espresso (+30 Energy, +15 Thirst)</span><span class="text-emerald-400">$8</span>
+              </button>
+              <button id="life-sleep" class="w-full py-2 px-3 rounded-xl bg-purple-600/40 hover:bg-purple-600/60 border border-purple-400/30 flex justify-between text-xs font-bold cursor-pointer">
+                <span>🛏 Sleep at Hostel (+100 Energy, +25 Health, +6h)</span><span class="text-amber-300">${state.hasApartment ? "Free (Apartment)" : "$25"}</span>
+              </button>
+              <button id="life-rent" class="w-full py-2 px-3 rounded-xl bg-indigo-600/40 hover:bg-indigo-600/60 border border-indigo-400/30 flex justify-between text-xs font-bold cursor-pointer">
+                <span>🏠 ${state.hasApartment ? "Parisian Apartment Owned!" : "Lease Parisian Studio Apartment"}</span><span class="text-amber-300">${state.hasApartment ? "Active" : "$400"}</span>
+              </button>
+            </div>
+
+            <div class="glass-light rounded-2xl p-4 space-y-2.5">
+              <h4 class="font-bold text-white text-base">🏦 Historic First Bank & Credit</h4>
+              <div class="grid grid-cols-3 gap-2 text-center bg-slate-900/60 p-2.5 rounded-xl">
+                <div><div class="text-[10px] text-slate-400">Cash</div><div class="mono font-bold text-emerald-400">$${state.cash}</div></div>
+                <div><div class="text-[10px] text-slate-400">Savings</div><div class="mono font-bold text-cyan-300">$${state.bank}</div></div>
+                <div><div class="text-[10px] text-slate-400">Loan Debt</div><div class="mono font-bold text-rose-400">$${state.debt}</div></div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="bank-dep" class="py-2 rounded-xl bg-cyan-600/40 hover:bg-cyan-600/60 text-xs font-bold cursor-pointer">Deposit $100</button>
+                <button id="bank-wit" class="py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-xs font-bold cursor-pointer">Withdraw $100</button>
+                <button id="bank-loan" class="py-2 rounded-xl bg-amber-500/30 hover:bg-amber-500/50 text-amber-200 text-xs font-bold cursor-pointer">Take $500 Loan</button>
+                <button id="bank-pay" class="py-2 rounded-xl bg-emerald-500/30 hover:bg-emerald-500/50 text-emerald-200 text-xs font-bold cursor-pointer">Repay $250 Debt</button>
+              </div>
+              <p class="text-[11px] text-slate-400">Savings earn daily interest; bank loans help you buy a motorcycle or start your delivery company early.</p>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("life-water").onclick = () => {
+          if (state.cash < 5) return showToast("Not enough cash!", "warn");
+          state.cash -= 5; state.stats.thirst = Math.min(100, state.stats.thirst + 35);
+          showToast("Drank fresh water (+35 Thirst)", "success"); updateHUD(); renderTablet();
+        };
+        document.getElementById("life-meal").onclick = () => {
+          if (state.cash < 14) return showToast("Not enough cash!", "warn");
+          state.cash -= 14; state.stats.hunger = Math.min(100, state.stats.hunger + 45);
+          state.stats.health = Math.min(100, state.stats.health + 15);
+          showToast("Ate hot bistro meal (+45 Hunger)", "success"); updateHUD(); renderTablet();
+        };
+        document.getElementById("life-espresso").onclick = () => {
+          if (state.cash < 8) return showToast("Not enough cash!", "warn");
+          state.cash -= 8; state.stats.energy = Math.min(100, state.stats.energy + 30);
+          state.stats.thirst = Math.min(100, state.stats.thirst + 15);
+          showToast("Double espresso boost (+30 Energy)", "success"); updateHUD(); renderTablet();
+        };
+        document.getElementById("life-sleep").onclick = () => {
+          const cost = state.hasApartment ? 0 : 25;
+          if (state.cash < cost) return showToast("Need $25 for a hostel bed!", "warn");
+          state.cash -= cost;
+          state.stats.energy = 100;
+          state.stats.health = Math.min(100, state.stats.health + 25);
+          state.timeMinutes += 360;
+          showToast("Slept soundly! Energy 100%.", "success"); updateHUD(); renderTablet();
+        };
+        document.getElementById("life-rent").onclick = () => {
+          if (state.hasApartment) return;
+          if (state.cash < 400) return showToast("Need $400 to lease the Parisian Studio!", "warn");
+          state.cash -= 400; state.hasApartment = true;
+          showToast("You now have a permanent Parisian Studio Apartment!", "success"); updateHUD(); renderTablet();
+        };
+        document.getElementById("bank-dep").onclick = () => {
+          if (state.cash < 100) return showToast("Need $100 cash!", "warn");
+          state.cash -= 100; state.bank += 100; updateHUD(); renderTablet();
+        };
+        document.getElementById("bank-wit").onclick = () => {
+          if (state.bank < 100) return showToast("Insufficient bank balance!", "warn");
+          state.bank -= 100; state.cash += 100; updateHUD(); renderTablet();
+        };
+        document.getElementById("bank-loan").onclick = () => {
+          if (state.debt >= 2000) return showToast("Max credit limit reached ($2,000)!", "warn");
+          state.cash += 500; state.debt += 550;
+          showToast("Loan approved! +$500 cash ($550 added to debt).", "info"); updateHUD(); renderTablet();
+        };
+        document.getElementById("bank-pay").onclick = () => {
+          if (state.debt <= 0) return showToast("You are debt-free!", "success");
+          const payAmt = Math.min(250, state.debt, state.cash);
+          if (payAmt <= 0) return showToast("Need cash to repay debt!", "warn");
+          state.cash -= payAmt; state.debt -= payAmt;
+          showToast(`Repaid $${payAmt} toward bank debt!`, "success"); updateHUD(); renderTablet();
+        };
+      }
+
+      else if (activeTab === "tycoon") {
+        const c = state.company;
+        const passivePerMin = c.founded ? (c.couriers * 18 + c.fleetVans * 45 + c.contracts * 35) : 0;
+        if (!c.founded) {
+          body.innerHTML = `
+            <div class="glass-light rounded-2xl p-6 text-center max-w-lg mx-auto space-y-3">
+              <div class="text-4xl">🏢</div>
+              <h3 class="text-xl font-extrabold text-white">Found Your Own Logistics Company</h3>
+              <p class="text-xs text-slate-300">
+                Transition from solo courier to Logistics Tycoon! Register your brand, rent HQ in Glass Downtown, hire AI couriers, purchase delivery vans, and capture market share from rival firms.
+              </p>
+              <input id="company-name-input" type="text" value="${c.name}" class="w-full px-3.5 py-2 rounded-xl bg-slate-900 border border-white/15 text-white text-sm text-center font-bold" />
+              <button id="btn-found-company" class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-extrabold text-sm cursor-pointer">
+                Register Company & Rent HQ ($1,000)
+              </button>
+            </div>
+          `;
+          document.getElementById("btn-found-company").onclick = () => {
+            if (state.cash < 1000) return showToast("Need $1,000 cash to incorporate your delivery company!", "warn");
+            const val = document.getElementById("company-name-input").value.trim();
+            if (val) c.name = val;
+            state.cash -= 1000;
+            c.founded = true;
+            c.hqRented = true;
+            c.couriers = 1;
+            showToast(`Congratulations! ${c.name} is officially open for business!`, "success");
+            updateHUD(); renderTablet();
+          };
+        } else {
+          body.innerHTML = `
+            <div class="space-y-4">
+              <div class="glass-light rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <span class="px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase">Registered Logistics Corp</span>
+                  <h3 class="text-lg font-extrabold text-white mt-0.5">${c.name}</h3>
+                  <p class="text-xs text-slate-400">HQ: Skybridge Tower • Rival Market Share: ${Math.max(5, 88 - c.couriers * 4 - c.fleetVans * 8)}%</p>
+                </div>
+                <div class="text-right">
+                  <div class="text-[11px] text-slate-400">Passive Fleet Income</div>
+                  <div class="mono text-lg font-extrabold text-emerald-400">+$${passivePerMin} / game hr</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="glass-light rounded-2xl p-4">
+                  <div class="font-bold text-white text-sm">🚴 Hire AI Courier (${c.couriers})</div>
+                  <p class="text-xs text-slate-300 mt-1">Each courier generates +$18/hr passively across the city.</p>
+                  <button id="hire-courier" class="mt-3 w-full py-2 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                    Hire Driver ($350)
+                  </button>
+                </div>
+                <div class="glass-light rounded-2xl p-4">
+                  <div class="font-bold text-white text-sm">🚐 Buy Cargo Van (${c.fleetVans})</div>
+                  <p class="text-xs text-slate-300 mt-1">Heavy fleet vans earn +$45/hr from warehouse freight.</p>
+                  <button id="buy-van" class="mt-3 w-full py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                    Buy Fleet Van ($900)
+                  </button>
+                </div>
+                <div class="glass-light rounded-2xl p-4">
+                  <div class="font-bold text-white text-sm">📑 Corporate Contract (${c.contracts})</div>
+                  <p class="text-xs text-slate-300 mt-1">Sign B2B logistics deals with Glass Downtown offices (+$35/hr).</p>
+                  <button id="sign-contract" class="mt-3 w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                    Sign B2B Deal ($750)
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+          document.getElementById("hire-courier").onclick = () => {
+            if (state.cash < 350) return showToast("Need $350 to hire a courier!", "warn");
+            state.cash -= 350; c.couriers += 1;
+            showToast("Hired new AI Courier!", "success"); updateHUD(); renderTablet();
+          };
+          document.getElementById("buy-van").onclick = () => {
+            if (state.cash < 900) return showToast("Need $900 for a Cargo Van!", "warn");
+            state.cash -= 900; c.fleetVans += 1;
+            showToast("Added Cargo Van to company fleet!", "success"); updateHUD(); renderTablet();
+          };
+          document.getElementById("sign-contract").onclick = () => {
+            if (state.cash < 750) return showToast("Need $750 for B2B contract setup!", "warn");
+            state.cash -= 750; c.contracts += 1;
+            showToast("Signed Corporate Logistics Contract!", "success"); updateHUD(); renderTablet();
+          };
+        }
+      }
+
+      else if (activeTab === "system") {
+        body.innerHTML = `
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="glass-light rounded-2xl p-4 space-y-2.5">
+              <h4 class="font-bold text-white text-base">💾 Save & Load Progress</h4>
+              <button id="sys-save" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs cursor-pointer">
+                Save Game to Browser Storage
+              </button>
+              <button id="sys-load" class="w-full py-2 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-xs cursor-pointer">
+                Load Saved Game
+              </button>
+              <button id="sys-reset" class="w-full py-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 border border-rose-500/30 font-bold text-xs cursor-pointer">
+                Reset Career (New Game)
+              </button>
+            </div>
+
+            <div class="glass-light rounded-2xl p-4 space-y-2.5">
+              <h4 class="font-bold text-purple-300 text-base">⚡ Sandbox & Cheat Console</h4>
+              <div class="grid grid-cols-2 gap-2">
+                <button id="cheat-cash" class="py-2 rounded-xl bg-purple-600/40 hover:bg-purple-600/60 text-xs font-bold cursor-pointer">+$2,500 Cash</button>
+                <button id="cheat-veh" class="py-2 rounded-xl bg-purple-600/40 hover:bg-purple-600/60 text-xs font-bold cursor-pointer">Unlock All Rides</button>
+                <button id="cheat-stats" class="py-2 rounded-xl bg-purple-600/40 hover:bg-purple-600/60 text-xs font-bold cursor-pointer">Max Survival & Rep</button>
+                <button id="cheat-weather" class="py-2 rounded-xl bg-purple-600/40 hover:bg-purple-600/60 text-xs font-bold cursor-pointer">Cycle Time/Weather</button>
+              </div>
+              <div class="grid grid-cols-3 gap-1.5 pt-1">
+                <button data-tp="-68,66" class="tp-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold cursor-pointer">TP: Cathedral</button>
+                <button data-tp="85,-135" class="tp-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold cursor-pointer">TP: Skybridges</button>
+                <button data-tp="68,-52" class="tp-btn py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold cursor-pointer">TP: Gold Landmark</button>
+              </div>
+            </div>
+          </div>
+        `;
+        document.getElementById("sys-save").onclick = () => saveGame();
+        document.getElementById("sys-load").onclick = () => { loadGame(); renderTablet(); };
+        document.getElementById("sys-reset").onclick = () => {
+          localStorage.removeItem(SAVE_KEY);
+          state = defaultState();
+          state.started = true;
+          generateJobBoard();
+          playerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+          setVehicleMode("foot");
+          showToast("Career reset to Day 1 ($25 Cash).", "info");
+          updateHUD(); renderTablet();
+        };
+        document.getElementById("cheat-cash").onclick = () => {
+          state.cash += 2500; showToast("Sandbox Cheat: +$2,500 Cash!", "success"); updateHUD();
+        };
+        document.getElementById("cheat-veh").onclick = () => {
+          state.vehicles.bike.owned = true;
+          state.vehicles.moto.owned = true;
+          state.vehicles.moto.fuel = 100;
+          setVehicleMode("moto");
+          showToast("Sandbox Cheat: Bicycle & Motorcycle Unlocked!", "success");
+        };
+        document.getElementById("cheat-stats").onclick = () => {
+          state.stats = { health: 100, hunger: 100, thirst: 100, energy: 100 };
+          state.reputation = 100;
+          state.policeHeat = 0;
+          showToast("Sandbox Cheat: All Needs & Reputation Maxed!", "success"); updateHUD();
+        };
+        document.getElementById("cheat-weather").onclick = () => {
+          const modes = ["clear", "sunset", "night", "rain"];
+          state.weather = modes[(modes.indexOf(state.weather) + 1) % modes.length];
+          applyLightingAndWeather();
+          showToast(`Environment set to: ${state.weather.toUpperCase()}`, "info"); updateHUD();
+        };
+        document.querySelectorAll(".tp-btn").forEach((b) => {
+          b.onclick = () => {
+            const [tx, tz] = b.getAttribute("data-tp").split(",").map(Number);
+            playerGroup.position.set(tx, 0, tz);
+            closeTablet();
+            showToast(`Teleported to (${tx}, ${tz})`, "info");
+          };
+        });
+      }
+    }
+
+    // Location Context Modal (POI)
+    function openPOIModal(poi) {
+      const modal = document.getElementById("poi-modal");
+      document.getElementById("poi-tag").textContent = poi.tag;
+      document.getElementById("poi-name").textContent = poi.name;
+      document.getElementById("poi-desc").textContent = poi.desc;
+      const box = document.getElementById("poi-actions");
+      box.innerHTML = "";
+
+      const addBtn = (label, sub, colorClass, fn) => {
+        const btn = document.createElement("button");
+        btn.className = `w-full px-4 py-3 rounded-2xl ${colorClass} flex items-center justify-between text-left transition cursor-pointer`;
+        btn.innerHTML = `<span class="font-bold text-xs sm:text-sm text-white">${label}</span><span class="text-xs font-extrabold text-amber-300">${sub}</span>`;
+        btn.onclick = () => { fn(); updateHUD(); };
+        box.appendChild(btn);
+      };
+
+      if (poi.id === "bistro" || poi.id === "supermarket") {
+        addBtn("Buy Meal & Drink Combo", "$16 (+45 Hunger, +30 Thirst)", "bg-slate-800 hover:bg-slate-700", () => {
+          if (state.cash < 16) return showToast("Need $16 cash!", "warn");
+          state.cash -= 16;
+          state.stats.hunger = Math.min(100, state.stats.hunger + 45);
+          state.stats.thirst = Math.min(100, state.stats.thirst + 30);
+          showToast("Refreshed with meal & drink!", "success");
+        });
+        addBtn("Work Local Shift", "+$30 (-16 Energy)", "bg-emerald-600/40 hover:bg-emerald-600/60", () => {
+          if (state.stats.energy < 16) return showToast("Too tired! Sleep first.", "warn");
+          state.stats.energy -= 16; state.cash += 30; state.timeMinutes += 40;
+          showToast("Completed shift! +$30", "success");
+        });
+      } else if (poi.id === "bikeshop") {
+        addBtn(state.vehicles.bike.owned ? "Tune & Repair Bicycle" : "Purchase Courier Bicycle", state.vehicles.bike.owned ? "$30" : "$120", "bg-sky-600/40 hover:bg-sky-600/60", () => {
+          if (!state.vehicles.bike.owned) {
+            if (state.cash < 120) return showToast("Need $120 cash!", "warn");
+            state.cash -= 120; state.vehicles.bike.owned = true; setVehicleMode("bike");
+          } else {
+            if (state.cash < 30) return showToast("Need $30!", "warn");
+            state.cash -= 30; state.vehicles.bike.condition = 100;
+            showToast("Bicycle repaired!", "success");
+          }
+          closePOIModal();
+        });
+      } else if (poi.id === "motodealer" || poi.id === "gas1") {
+        if (poi.id === "motodealer" && !state.vehicles.moto.owned) {
+          addBtn("Purchase Apex 250cc Motorcycle", "$650", "bg-orange-600/50 hover:bg-orange-600/70", () => {
+            if (state.cash < 650) return showToast("Need $650 cash!", "warn");
+            state.cash -= 650; state.vehicles.moto.owned = true; setVehicleMode("moto");
+            closePOIModal();
+          });
+        }
+        addBtn("Refuel Motorcycle Tank", "$20 (Full Tank)", "bg-slate-800 hover:bg-slate-700", () => {
+          if (!state.vehicles.moto.owned) return showToast("You don't own a motorcycle yet.", "warn");
+          if (state.cash < 20) return showToast("Need $20!", "warn");
+          state.cash -= 20; state.vehicles.moto.fuel = 100;
+          showToast("Tank filled to 100%!", "success");
+        });
+        addBtn("Work Mechanic Shift", "+$45 (-20 Energy)", "bg-emerald-600/40 hover:bg-emerald-600/60", () => {
+          if (state.stats.energy < 20) return showToast("Too tired!", "warn");
+          state.stats.energy -= 20; state.cash += 45; state.timeMinutes += 45;
+          showToast("Worked mechanic shift! +$45", "success");
+        });
+      } else if (poi.id === "motel") {
+        addBtn("Sleep & Recover Energy", state.hasApartment ? "Free" : "$25", "bg-purple-600/40 hover:bg-purple-600/60", () => {
+          const cost = state.hasApartment ? 0 : 25;
+          if (state.cash < cost) return showToast("Need $25!", "warn");
+          state.cash -= cost; state.stats.energy = 100; state.stats.health = Math.min(100, state.stats.health + 25);
+          state.timeMinutes += 360;
+          showToast("Slept and restored Energy to 100%!", "success");
+          closePOIModal();
+        });
+      }
+
+      addBtn("Open Full Courier Tablet Menu", "TAB", "bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/30", () => {
+        closePOIModal();
+        openTablet(poi.id === "hq" ? "tycoon" : poi.id === "bank" ? "life" : "jobs");
+      });
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    }
+
+    function closePOIModal() {
+      const modal = document.getElementById("poi-modal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    }
+
+    // =========================================================================
+    // 10. SAVE / LOAD & LIGHTING / WEATHER UPDATES
+    // =========================================================================
+    function saveGame() {
+      try {
+        state.playerPos = {
+          x: Math.round(playerGroup.position.x * 10) / 10,
+          y: 0,
+          z: Math.round(playerGroup.position.z * 10) / 10
+        };
+        state.playerRotY = playerGroup.rotation.y;
+        localStorage.setItem(SAVE_KEY, JSON.stringify(state));
+        showToast("Game saved successfully!", "success");
+      } catch (e) {
+        showToast("Unable to save to localStorage.", "warn");
+      }
+    }
+
+    function loadGame() {
+      try {
+        const raw = localStorage.getItem(SAVE_KEY);
+        if (!raw) return false;
+        const parsed = JSON.parse(raw);
+        state = { ...defaultState(), ...parsed };
+        playerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+        playerGroup.rotation.y = state.playerRotY || 0;
+        setVehicleMode(state.currentVehicle || "foot");
+        if (state.activeMission) {
+          pickupBeacon.position.set(state.activeMission.pickup.x, 0, state.activeMission.pickup.z);
+          pickupBeacon.visible = !state.activeMission.pickedUp;
+          dropoffBeacon.position.set(state.activeMission.dropoff.x, 0, state.activeMission.dropoff.z);
+          dropoffBeacon.visible = !!state.activeMission.pickedUp;
+        }
+        // Hide already collected briefcases
+        briefcaseMeshes.forEach((b) => {
+          b.mesh.visible = !state.collectedBriefcases.includes(b.id);
+        });
+        applyLightingAndWeather();
+        updateHUD();
+        showToast("Saved career loaded!", "success");
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function applyLightingAndWeather() {
+      if (state.weather === "clear") {
+        scene.background.setHex(0x87ceeb);
+        scene.fog.color.setHex(0x9bd4f2);
+        sunLight.intensity = 1.15;
+        sunLight.color.setHex(0xfffbeb);
+        hemiLight.intensity = 0.72;
+      } else if (state.weather === "sunset") {
+        scene.background.setHex(0xfb923c);
+        scene.fog.color.setHex(0xfdba74);
+        sunLight.intensity = 0.95;
+        sunLight.color.setHex(0xffedd5);
+        hemiLight.intensity = 0.58;
+      } else if (state.weather === "night") {
+        scene.background.setHex(0x0f172a);
+        scene.fog.color.setHex(0x1e293b);
+        sunLight.intensity = 0.25;
+        sunLight.color.setHex(0x93c5fd);
+        hemiLight.intensity = 0.38;
+      } else if (state.weather === "rain") {
+        scene.background.setHex(0x475569);
+        scene.fog.color.setHex(0x64748b);
+        sunLight.intensity = 0.55;
+        hemiLight.intensity = 0.52;
+      }
+    }
+
+    // =========================================================================
+    // 11. HUD & GPS MINI-MAP RENDERER
+    // =========================================================================
+    const miniCanvas = document.getElementById("minimap-canvas");
+    const miniCtx = miniCanvas.getContext("2d");
+
+    function renderMinimap() {
+      const w = miniCanvas.width;
+      const h = miniCanvas.height;
+      miniCtx.clearRect(0, 0, w, h);
+
+      // Background
+      miniCtx.fillStyle = "#0f172a";
+      miniCtx.fillRect(0, 0, w, h);
+
+      const scale = 0.34;
+      const cx = w * 0.5;
+      const cz = h * 0.5;
+      const px = playerGroup.position.x;
+      const pz = playerGroup.position.z;
+
+      const toMap = (wx, wz) => ({
+        x: cx + (wx - px) * scale,
+        y: cz + (wz - pz) * scale
+      });
+
+      // Draw Curving River
+      miniCtx.strokeStyle = "#0284c7";
+      miniCtx.lineWidth = RIVER_HALF_WIDTH * 2 * scale;
+      miniCtx.beginPath();
+      for (let wz = -220; wz <= 220; wz += 15) {
+        const pt = toMap(getRiverCenterX(wz), wz);
+        if (wz === -220) miniCtx.moveTo(pt.x, pt.y);
+        else miniCtx.lineTo(pt.x, pt.y);
+      }
+      miniCtx.stroke();
+
+      // Draw POI dots
+      pois.forEach((p) => {
+        const pt = toMap(p.x, p.z);
+        miniCtx.fillStyle = "#34d399";
+        miniCtx.beginPath();
+        miniCtx.arc(pt.x, pt.y, 3, 0, Math.PI * 2);
+        miniCtx.fill();
+      });
+
+      // Active Mission Target
+      if (state.activeMission) {
+        const target = state.activeMission.pickedUp ? state.activeMission.dropoff : state.activeMission.pickup;
+        const pt = toMap(target.x, target.z);
+        miniCtx.fillStyle = state.activeMission.pickedUp ? "#facc15" : "#22d3ee";
+        miniCtx.beginPath();
+        miniCtx.arc(pt.x, pt.y, 5, 0, Math.PI * 2);
+        miniCtx.fill();
+      }
+
+      // Player Arrow
+      miniCtx.save();
+      miniCtx.translate(cx, cz);
+      miniCtx.rotate(-playerGroup.rotation.y);
+      miniCtx.fillStyle = "#ffffff";
+      miniCtx.beginPath();
+      miniCtx.moveTo(0, -6);
+      miniCtx.lineTo(4.5, 5);
+      miniCtx.lineTo(-4.5, 5);
+      miniCtx.closePath();
+      miniCtx.fill();
+      miniCtx.restore();
+    }
+
+    function updateHUD() {
+      document.getElementById("hud-cash").textContent = `$${Math.floor(state.cash)}`;
+      document.getElementById("hud-bank").textContent = `$${Math.floor(state.bank)}`;
+      document.getElementById("hud-debt").textContent = `$${Math.floor(state.debt)}`;
+      document.getElementById("hud-rep").textContent = `${Math.round(state.reputation)} ★`;
+      document.getElementById("hud-district").textContent = getDistrictName(playerGroup.position.x, playerGroup.position.z);
+      document.getElementById("hud-vehicle").textContent =
+        state.currentVehicle === "foot" ? "On Foot" : state.currentVehicle === "bike" ? "Bicycle" : "Motorcycle";
+
+      const s = state.stats;
+      document.getElementById("val-health").textContent = Math.round(s.health);
+      document.getElementById("bar-health").style.width = `${s.health}%`;
+      document.getElementById("val-hunger").textContent = Math.round(s.hunger);
+      document.getElementById("bar-hunger").style.width = `${s.hunger}%`;
+      document.getElementById("val-thirst").textContent = Math.round(s.thirst);
+      document.getElementById("bar-thirst").style.width = `${s.thirst}%`;
+      document.getElementById("val-energy").textContent = Math.round(s.energy);
+      document.getElementById("bar-energy").style.width = `${s.energy}%`;
+
+      const fuelWrap = document.getElementById("hud-fuel-wrap");
+      if (state.currentVehicle === "moto") {
+        fuelWrap.classList.remove("hidden");
+        document.getElementById("val-fuel").textContent = `${Math.round(state.vehicles.moto.fuel)}%`;
+        document.getElementById("bar-fuel").style.width = `${state.vehicles.moto.fuel}%`;
+      } else {
+        fuelWrap.classList.add("hidden");
+      }
+
+      const dayNum = Math.floor(state.timeMinutes / 1440) + 1;
+      const minsInDay = Math.floor(state.timeMinutes % 1440);
+      const hh = String(Math.floor(minsInDay / 60)).padStart(2, "0");
+      const mm = String(minsInDay % 60).padStart(2, "0");
+      document.getElementById("hud-time").textContent = `Day ${dayNum} • ${hh}:${mm}`;
+
+      const weatherLabels = {
+        clear: "☀ Clear Midday",
+        sunset: "🌇 Golden Sunset",
+        night: "🌙 City Night",
+        rain: "🌧 Passing Rain"
+      };
+      document.getElementById("hud-weather").textContent = weatherLabels[state.weather] || "☀ Clear";
+
+      // Active Mission Tracker
+      const mBox = document.getElementById("active-mission-box");
+      if (state.activeMission) {
+        const m = state.activeMission;
+        mBox.classList.remove("hidden");
+        document.getElementById("mission-title").textContent = `${m.type} → ${m.dropoff.name}`;
+        const target = m.pickedUp ? m.dropoff : m.pickup;
+        const dist = Math.round(Math.hypot(target.x - playerGroup.position.x, target.z - playerGroup.position.z));
+        document.getElementById("mission-step").textContent = m.pickedUp
+          ? `Step 2: Deliver to ${m.dropoff.name}`
+          : `Step 1: Pick up at ${m.pickup.name}`;
+        document.getElementById("mission-dist").textContent = `Dist: ${dist}m`;
+        document.getElementById("mission-pay").textContent = `Pay: $${m.pay}`;
+        const secs = Math.max(0, Math.ceil(m.timeLeft));
+        const mStr = String(Math.floor(secs / 60)).padStart(2, "0");
+        const sStr = String(secs % 60).padStart(2, "0");
+        document.getElementById("mission-timer").textContent = `${mStr}:${sStr}`;
+      } else {
+        mBox.classList.add("hidden");
+      }
+    }
+
+    // =========================================================================
+    // 12. MAIN SIMULATION & ANIMATION LOOP
+    // =========================================================================
+    let lastFrameTime = performance.now();
+    let hudTimer = 0;
+    let companyTickTimer = 0;
+
+    function updateSimulation(dt) {
+      if (!state.started) return;
+
+      // 1. Movement & Steering
+      const forwardInput = (keys["KeyW"] || keys["ArrowUp"] ? 1 : 0) - (keys["KeyS"] || keys["ArrowDown"] ? 1 : 0);
+      const turnInput = (keys["KeyA"] || keys["ArrowLeft"] ? 1 : 0) - (keys["KeyD"] || keys["ArrowRight"] ? 1 : 0);
+      const sprinting = !!(keys["ShiftLeft"] || keys["ShiftRight"]);
+
+      let maxSpeed = 9.5;
+      let turnRate = 2.8;
+      if (state.currentVehicle === "foot") {
+        maxSpeed = sprinting && state.stats.energy > 5 ? 14.5 : 8.5;
+        turnRate = 3.2;
+      } else if (state.currentVehicle === "bike") {
+        maxSpeed = (18 + state.vehicles.bike.speedLevel * 2.5) * (sprinting ? 1.2 : 1.0);
+        turnRate = 2.5;
+      } else if (state.currentVehicle === "moto") {
+        maxSpeed = (29 + state.vehicles.moto.speedLevel * 3.5);
+        turnRate = 2.15;
+      }
+
+      if (turnInput !== 0) {
+        playerGroup.rotation.y += turnInput * turnRate * dt;
+      }
+
+      const targetSpeed = forwardInput * maxSpeed;
+      const accel = state.currentVehicle === "moto" ? 26 : 38;
+      if (currentSpeed < targetSpeed) currentSpeed = Math.min(targetSpeed, currentSpeed + accel * dt);
+      else if (currentSpeed > targetSpeed) currentSpeed = Math.max(targetSpeed, currentSpeed - accel * dt);
+
+      if (Math.abs(currentSpeed) > 0.05) {
+        const vx = Math.sin(playerGroup.rotation.y) * currentSpeed * dt;
+        const vz = Math.cos(playerGroup.rotation.y) * currentSpeed * dt;
+        const nx = playerGroup.position.x + vx;
+        const nz = playerGroup.position.z + vz;
+
+        if (!checkBlockedPosition(nx, playerGroup.position.z)) playerGroup.position.x = nx;
+        if (!checkBlockedPosition(playerGroup.position.x, nz)) playerGroup.position.z = nz;
+
+        // Fuel & condition wear
+        if (state.currentVehicle === "moto") {
+          state.vehicles.moto.fuel = Math.max(0, state.vehicles.moto.fuel - Math.abs(currentSpeed) * 0.012 * dt);
+          if (state.vehicles.moto.fuel <= 0) {
+            setVehicleMode("foot");
+            showToast("Motorcycle ran out of fuel! Refuel at Metro Gas Station.", "danger");
+          }
+        }
+      }
+
+      // Jump physics
+      const groundY = getGroundHeightAt(playerGroup.position.x, playerGroup.position.z);
+      if (keys["Space"] && isGrounded && state.currentVehicle === "foot") {
+        playerVelY = 8.5;
+        isGrounded = false;
+      }
+      if (!isGrounded || playerGroup.position.y > groundY) {
+        playerVelY -= 22 * dt;
+        playerGroup.position.y += playerVelY * dt;
+        if (playerGroup.position.y <= groundY) {
+          playerGroup.position.y = groundY;
+          playerVelY = 0;
+          isGrounded = true;
+        }
+      } else {
+        playerGroup.position.y = groundY;
+      }
+
+      // Limb walk animation
+      if (state.currentVehicle === "foot" && Math.abs(currentSpeed) > 0.3) {
+        walkAnimPhase += dt * Math.abs(currentSpeed) * 1.35;
+        leftLeg.rotation.x = Math.sin(walkAnimPhase) * 0.65;
+        rightLeg.rotation.x = -Math.sin(walkAnimPhase) * 0.65;
+      } else {
+        leftLeg.rotation.x = 0;
+        rightLeg.rotation.x = 0;
+      }
+
+      // 2. Smooth Third-Person Camera Follow
+      const effectiveYaw = playerGroup.rotation.y + cameraYaw;
+      const camOffsetX = -Math.sin(effectiveYaw) * Math.cos(cameraPitch) * cameraDist;
+      const camOffsetZ = -Math.cos(effectiveYaw) * Math.cos(cameraPitch) * cameraDist;
+      const camOffsetY = Math.sin(cameraPitch) * cameraDist + 2.2;
+
+      const desiredCamPos = new THREE.Vector3(
+        playerGroup.position.x + camOffsetX,
+        playerGroup.position.y + camOffsetY,
+        playerGroup.position.z + camOffsetZ
+      );
+      camera.position.lerp(desiredCamPos, Math.min(1, dt * 8));
+      camera.lookAt(
+        playerGroup.position.x,
+        playerGroup.position.y + 1.8,
+        playerGroup.position.z
+      );
+
+      // 3. Animate Red Railway Train, White Boats, Traffic Cars & Pedestrians
+      if (railwayTrain) {
+        railwayTrain.position.x += 16 * dt;
+        if (railwayTrain.position.x > 130) railwayTrain.position.x = -170;
+      }
+
+      boats.forEach((b) => {
+        b.z += b.dir * b.speed * dt;
+        if (b.z > 210) b.dir = -1;
+        if (b.z < -210) b.dir = 1;
+        b.mesh.position.set(getRiverCenterX(b.z) + b.laneOffset, 0.1, b.z);
+        b.mesh.rotation.y = b.dir > 0 ? 0 : Math.PI;
+      });
+
+      dynamicCars.forEach((c) => {
+        c.mesh.position.z += c.dir * c.speed * dt;
+        if (c.mesh.position.z > 195) c.mesh.position.z = -195;
+        if (c.mesh.position.z < -195) c.mesh.position.z = 195;
+      });
+
+      pedestrians.forEach((p) => {
+        p.mesh.position.z += p.dirZ * p.speed * dt;
+        if (p.mesh.position.z > p.maxZ) p.dirZ = -1;
+        if (p.mesh.position.z < p.minZ) p.dirZ = 1;
+      });
+
+      // 4. Collectible Cash Briefcases
+      briefcaseMeshes.forEach((b) => {
+        if (!b.mesh.visible) return;
+        b.mesh.rotation.y += dt * 2.2;
+        const d = Math.hypot(b.x - playerGroup.position.x, b.z - playerGroup.position.z);
+        if (d < 2.4) {
+          b.mesh.visible = false;
+          state.collectedBriefcases.push(b.id);
+          state.cash += b.reward;
+          showToast(`Found Hidden Cash Briefcase! +$${b.reward}`, "success");
+          updateHUD();
+        }
+      });
+
+      // 5. Active Delivery Pickup & Dropoff Detection
+      if (state.activeMission) {
+        const m = state.activeMission;
+        m.timeLeft -= dt;
+        if (m.timeLeft <= 0) {
+          showToast("Delivery Deadline Missed! Reputation -6.", "danger");
+          state.reputation = Math.max(0, state.reputation - 6);
+          pickupBeacon.visible = false;
+          dropoffBeacon.visible = false;
+          state.activeMission = null;
+          updateHUD();
+        } else if (!m.pickedUp) {
+          const dPick = Math.hypot(m.pickup.x - playerGroup.position.x, m.pickup.z - playerGroup.position.z);
+          if (dPick < 3.6) {
+            m.pickedUp = true;
+            pickupBeacon.visible = false;
+            dropoffBeacon.visible = true;
+            showToast(`Picked up ${m.type}! Head to the Gold Dropoff Beacon.`, "info");
+            updateHUD();
+          }
+        } else {
+          const dDrop = Math.hypot(m.dropoff.x - playerGroup.position.x, m.dropoff.z - playerGroup.position.z);
+          if (dDrop < 3.8) {
+            completeActiveDelivery();
+          }
+        }
+      }
+
+      // 6. Nearby POI Prompt Check
+      let foundPOI = null;
+      for (let i = 0; i < pois.length; i++) {
+        const p = pois[i];
+        p.ring.rotation.z += dt * 1.2;
+        const dist = Math.hypot(p.x - playerGroup.position.x, p.z - playerGroup.position.z);
+        if (dist < 4.2) {
+          foundPOI = p;
+          break;
+        }
+      }
+      nearbyPOI = foundPOI;
+      const promptEl = document.getElementById("interact-prompt");
+      if (nearbyPOI) {
+        promptEl.classList.remove("hidden");
+        document.getElementById("interact-title").textContent = nearbyPOI.name;
+        document.getElementById("interact-sub").textContent = nearbyPOI.desc;
+      } else {
+        promptEl.classList.add("hidden");
+      }
+
+      // 7. Survival Needs, World Clock & Company Passive Income
+      state.timeMinutes += dt * 1.5; // 1.5 game minutes per real second
+      state.stats.hunger = Math.max(0, state.stats.hunger - dt * 0.14);
+      state.stats.thirst = Math.max(0, state.stats.thirst - dt * 0.18);
+      state.stats.energy = Math.max(0, state.stats.energy - dt * (sprinting && Math.abs(currentSpeed) > 1 ? 0.25 : 0.08));
+
+      if (state.stats.hunger <= 0 || state.stats.thirst <= 0) {
+        state.stats.health = Math.max(5, state.stats.health - dt * 0.4);
+      }
+
+      companyTickTimer += dt;
+      if (companyTickTimer >= 12) {
+        companyTickTimer = 0;
+        if (state.company.founded) {
+          const payout = state.company.couriers * 6 + state.company.fleetVans * 15 + state.company.contracts * 12;
+          if (payout > 0) {
+            state.cash += payout;
+            state.company.totalRevenue += payout;
+            showToast(`${state.company.name} Fleet Payout: +$${payout}`, "success");
+          }
+        }
+      }
+
+      hudTimer += dt;
+      if (hudTimer >= 0.2) {
+        hudTimer = 0;
+        updateHUD();
+        renderMinimap();
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const now = performance.now();
+      const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+      lastFrameTime = now;
+
+      updateSimulation(dt);
+      renderer.render(scene, camera);
+    }
+
+    // =========================================================================
+    // 13. INITIALIZATION & BUTTON BINDINGS
+    // =========================================================================
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    // Check if save exists on load
+    if (localStorage.getItem(SAVE_KEY)) {
+      document.getElementById("btn-load-start").classList.remove("hidden");
+    }
+
+    document.getElementById("btn-start-game").addEventListener("click", () => {
+      state = defaultState();
+      state.started = true;
+      generateJobBoard();
+      playerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+      document.getElementById("start-screen").classList.add("hidden");
+      updateHUD();
+      renderMinimap();
+      if (!isWebGL) {
+        showToast("WebGL is disabled in this browser view — running in 2D Tactical City Mode.", "warn");
+      } else {
+        showToast("Welcome to the city! Check your Courier Tablet [TAB] for your first delivery.", "info");
+      }
+    });
+
+    document.getElementById("btn-load-start").addEventListener("click", () => {
+      if (loadGame()) {
+        state.started = true;
+        document.getElementById("start-screen").classList.add("hidden");
+      }
+    });
+
+    document.getElementById("btn-open-tablet").addEventListener("click", () => openTablet("jobs"));
+    document.getElementById("btn-close-tablet").addEventListener("click", closeTablet);
+    document.getElementById("btn-quick-vehicle").addEventListener("click", cycleVehicle);
+    document.getElementById("btn-open-cheats").addEventListener("click", () => openTablet("system"));
+    document.getElementById("btn-close-poi").addEventListener("click", closePOIModal);
+    document.getElementById("btn-interact-prompt").addEventListener("click", () => {
+      if (nearbyPOI) openPOIModal(nearbyPOI);
+    });
+
+    document.getElementById("btn-mission-cancel").addEventListener("click", () => {
+      if (!state.activeMission) return;
+      state.reputation = Math.max(0, state.reputation - 4);
+      pickupBeacon.visible = false;
+      dropoffBeacon.visible = false;
+      state.activeMission = null;
+      showToast("Contract abandoned (-4 Reputation).", "warn");
+      updateHUD();
+    });
+
+    document.getElementById("btn-mission-unethical").addEventListener("click", unethicalStealCargo);
+
+    window.onload = function () {
+      generateJobBoard();
+      playerGroup.position.set(state.playerPos.x, 0, state.playerPos.z);
+      updateHUD();
+      renderMinimap();
+      animate();
+    };
+  })();
   </script>
-  <script type="module" src="./main.js"></script>
 </body>
 </html>
